@@ -76,6 +76,10 @@
     return {
       getWatchStatistics: () => call("getWatchStatistics"),
       linkWatchMedia: (input) => call("linkWatchMedia", input),
+      listWatchIdentityCases: () => call("listWatchIdentityCases"),
+      searchWatchIdentityTargets: (input) => call("searchWatchIdentityTargets", input),
+      previewWatchIdentityDecision: (input) => call("previewWatchIdentityDecision", input),
+      decideWatchIdentity: (input) => call("decideWatchIdentity", input),
       correctWatchLibrary: (input) => call("correctWatchLibrary", input),
       reviewWatchStatistics: (input) => call("reviewWatchStatistics", input),
       previewWatchStatisticsReview: (input) => call("previewWatchStatisticsReview", input),
@@ -1546,12 +1550,12 @@
   $("libraryReset").onclick = () => void submitLibrary(null);
   function render() {
     if (!state.snapshot) return;
-    const unresolved = state.snapshot.identityConflicts?.length || 0;
-    $("linkMediaBtn").textContent = unresolved ? `作品身份待核对 ${unresolved} 项` : "关联旧作品";
+    const unresolved = identityCases.filter((ticket) => ["pending", "asset-conflict"].includes(ticket.status)).length;
+    $("linkMediaBtn").textContent = unresolved ? `作品身份工单 ${unresolved} 项待处理` : "作品身份工单";
     const mediaTypes = new Map(state.snapshot.media.map((item) => [item.id, item.type]));
     const conflictTypes = new Set(
-      (state.snapshot.identityConflicts || []).flatMap((entry) =>
-        [mediaTypes.get(entry.fromItemId), mediaTypes.get(entry.toItemId)].filter(Boolean),
+      identityCases.filter((ticket) => ["pending", "asset-conflict"].includes(ticket.status)).flatMap((ticket) =>
+        [ticket.from.type, ticket.recommended?.media.type].filter(Boolean),
       ),
     );
     document.querySelectorAll(".kpi-conflict").forEach((button) => {
@@ -1820,6 +1824,7 @@
       $("excludeShort").checked = state.excludeShort;
     }
     render();
+    void loadIdentityCases();
     $("refreshStatus").textContent =
       `上次更新：${result.refreshedAt ? dateLabel(new Date(result.refreshedAt)) : "尚未同步"}`;
   }
@@ -1997,118 +2002,170 @@
       $("linkMediaBtn").click();
     };
   });
-  const linkValidation = () => {
-    const snapshot = state.snapshot;
-    const fromId = $("linkFrom").value;
-    const toId = $("linkTo").value;
-    const from = snapshot?.media?.find((item) => item.id === fromId);
-    const to = snapshot?.media?.find((item) => item.id === toId);
-    if (!from || !to || fromId === toId || from.type !== to.type)
-      return "请选择两项不同且类别相同的作品。";
-    if (toId.startsWith("legacy:") || (to.sourceId && to.sourceId !== snapshot.serverId))
-      return "目标作品必须属于当前服务。";
-    const providerIds = (item) => new Map(
-      Object.entries(item.providerIds || {})
-        .filter(([key, value]) => /^(tmdb|imdb|tvdb)$/i.test(key) && value)
-        .map(([key, value]) => [key.toLowerCase(), String(value).toLowerCase()]),
-    );
-    const targetIds = providerIds(to);
-    if ([...providerIds(from)].some(([key, value]) => targetIds.has(key) && targetIds.get(key) !== value))
-      return "作品外部身份矛盾，不能关联。";
-    if (snapshot.identityLinks?.[fromId] && snapshot.identityLinks[fromId] !== toId)
-      return "旧作品已有不同关联。";
-    const bothHave = (items) =>
-      items.some((entry) => entry.itemId === fromId) &&
-      items.some((entry) => entry.itemId === toId);
-    if (
-      bothHave(snapshot.backfill || []) ||
-      bothHave((snapshot.confirmations || []).filter((entry) => entry.source === "initial")) ||
-      bothHave(snapshot.candidates || [])
-    )
-      return "两部作品已有相互冲突的观影资产，请先人工核对。";
-    const fromLibrary = snapshot.corrections?.items?.[fromId];
-    const toLibrary = snapshot.corrections?.items?.[toId];
-    if (fromLibrary && toLibrary && fromLibrary !== toLibrary)
-      return "作品媒体库修正冲突。";
-    return "";
-  };
-  $("linkMediaBtn").onclick = () => {
-    const media = state.snapshot?.media || [];
-    const options = media
-      .slice()
-      .sort((a, b) => a.name.localeCompare(b.name, "zh-CN"))
-      .map(
-        (item) =>
-          `<option value="${esc(item.id)}">${esc(item.name)} · ${esc(item.type)} · ${esc(item.id)}</option>`,
-      )
-      .join("");
-    $("linkFrom").innerHTML = options;
-    $("linkTo").innerHTML = options;
-    $("linkTo").selectedIndex = Math.min(1, media.length - 1);
-    $("linkError").textContent = "";
-    const pending = state.snapshot?.identityConflicts || [];
-    const sameId = pending.filter((entry) => entry.fromItemId === entry.toItemId);
-    if (sameId.length)
-      $("linkError").textContent =
-        `${sameId.length} 项同 ID 外部身份改变；请核对原作品与当前刮削信息，不能通过关联旧作品解决。`;
-    const firstPending = pending.find(
-      (entry) =>
-        media.some((m) => m.id === entry.fromItemId) && media.some((m) => m.id === entry.toItemId),
-    );
-    if (firstPending) {
-      $("linkFrom").value = firstPending.fromItemId;
-      $("linkTo").value = firstPending.toItemId;
+  let identityCases = [];
+  let selectedCase = null;
+  let selectedPreview = null;
+  let targetRequest = 0;
+  let previewRequest = 0;
+  const statusText = { pending: "待处理", "asset-conflict": "人工核对", "linked-auto": "自动完成", "linked-manual": "人工完成", "linked-unknown": "历史关联已完成", dismissed: "非同作品", deferred: "稍后处理", archived: "已归档" };
+  const identityActionText = { link: "关联作品", dismiss: "标记非同作品", defer: "稍后处理", archive: "归档", restore: "恢复" };
+  const assetText = (assets) => assets
+    ? `播放 ${assets.records} · 确认 ${assets.confirmations} · 补录 ${assets.backfill} · 候选 ${assets.candidates} · 修正 ${assets.corrections}`
+    : "无资产";
+  const mediaText = (media) => media
+    ? `${media.name} · ${media.type}${media.type === "Episode" ? ` · ${media.seriesName || media.seriesId || "未知系列"} S${media.seasonNumber ?? "?"}E${media.episodeNumber ?? "?"}` : ""} · ${media.id} · 来源 ${media.sourceId || "当前服务"} · ${Object.entries(media.providerIds || {}).map(([key,value]) => `${key}:${value}`).join(" / ") || "无外部 ID"}`
+    : "未找到作品";
+  const identityError = (error) => { $("identityError").textContent = error?.message || String(error); };
+  const activeIdentityStatus = (status) => ["pending", "asset-conflict"].includes(status);
+  function renderIdentityCases() {
+    const query = $("identitySearch").value.trim().toLocaleLowerCase();
+    const filter = $("identityStatus").value;
+    const shown = identityCases.filter((ticket) => {
+      if (filter === "active" && !activeIdentityStatus(ticket.status)) return false;
+      if (filter !== "active" && filter !== "all" && ticket.status !== filter) return false;
+      const searchable = [ticket.from.name, ticket.from.id, ticket.recommended?.media.name,
+        ticket.recommended?.media.id, ...ticket.reasons].join(" ").toLocaleLowerCase();
+      return searchable.includes(query);
+    });
+    const count = (statuses) => identityCases.filter((ticket) => statuses.includes(ticket.status)).length;
+    $("identityCount").textContent = `显示 ${shown.length} / ${identityCases.length} 项 · 待处理 ${count(["pending"])} · 人工核对 ${count(["asset-conflict"])} · 自动完成 ${count(["linked-auto"])} · 已解决 ${count(["linked-manual", "linked-unknown", "dismissed"])} · 归档/稍后 ${count(["archived", "deferred"])}`;
+    if (selectedCase && !shown.some((ticket) => ticket.id === selectedCase.id)) {
+      selectedCase = null;
+      selectedPreview = null;
+      previewRequest++;
+      $("identityDetail").hidden = true;
+      $("identityCommit").disabled = true;
     }
-    const updateImpact = () => {
-      const id = $("linkFrom").value;
-      const snapshot = state.snapshot;
-      const affected = [
-        ["播放记录", snapshot?.records?.filter((x) => x.itemId === id).length || 0],
-        ["历史补录", snapshot?.backfill?.filter((x) => x.itemId === id).length || 0],
-        ["确认", snapshot?.confirmations?.filter((x) => x.itemId === id).length || 0],
-        ["待处理", snapshot?.candidates?.filter((x) => x.itemId === id).length || 0],
-      ];
-      const conflict = pending.find(
-        (entry) => entry.fromItemId === id && entry.toItemId === $("linkTo").value,
-      );
-      const validation = linkValidation();
-      const from = media.find((item) => item.id === id);
-      const to = media.find((item) => item.id === $("linkTo").value);
-      const episodeWarning = from?.type === "Episode" && to?.type === "Episode" &&
-        ((from.seasonNumber != null && to.seasonNumber != null && from.seasonNumber !== to.seasonNumber) ||
-          (from.episodeNumber != null && to.episodeNumber != null && from.episodeNumber !== to.episodeNumber))
-        ? " · 两边季集号不同，请核对确为同一单集。" : "";
-      $("linkImpact").textContent =
-        affected.map(([name, count]) => `${name} ${count}`).join(" · ") +
-        (conflict ? ` · 待核对：${conflict.reason}。` : "") +
-        episodeWarning +
-        (validation ? ` · ${validation}` : "");
-      $("linkConfirm").disabled = !!validation;
-    };
-    $("linkFrom").onchange = updateImpact;
-    $("linkTo").onchange = updateImpact;
-    updateImpact();
-    $("linkMediaDialog").showModal();
-  };
+    const list = $("identityList");
+    list.replaceChildren();
+    for (const ticket of shown) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "soft-btn identity-ticket";
+      row.textContent = `${ticket.from.name} · ${statusText[ticket.status] || ticket.status} · ${ticket.reasons.join("；")}`;
+      row.onclick = () => selectIdentityCase(ticket);
+      list.append(row);
+    }
+  }
+  async function loadIdentityCases() {
+    $("identityError").textContent = "";
+    try {
+      identityCases = await api.listWatchIdentityCases();
+      renderIdentityCases();
+      if (state.snapshot) render();
+      if (selectedCase) {
+        const latest = identityCases.find((ticket) => ticket.id === selectedCase.id);
+        if (latest) selectIdentityCase(latest);
+        else $("identityDetail").hidden = true;
+      }
+    } catch (error) { identityError(error); }
+  }
+  function selectIdentityCase(ticket) {
+    targetRequest++;
+    previewRequest++;
+    selectedCase = ticket;
+    selectedPreview = null;
+    $("identityCommit").disabled = true;
+    $("identityImpact").textContent = "";
+    $("identityEpisodeReview").hidden = true;
+    $("identityEpisodeReviewCheck").checked = false;
+    $("identityDetail").hidden = false;
+    $("identityTitle").textContent = `工单 ${ticket.id} · ${statusText[ticket.status] || ticket.status}`;
+    $("identityReasons").textContent = ticket.reasons.join("；") || "待人工核对";
+    $("identityFrom").textContent = `来源：${mediaText(ticket.from)} · ${assetText(ticket.fromAssets)}`;
+    $("identityRecommendation").textContent = ticket.recommended
+      ? `推荐参考：${mediaText(ticket.recommended.media)} · ${ticket.recommended.reasons.join("；")}`
+      : "暂无推荐目标";
+    $("identityHistory").textContent = ticket.history.length
+      ? `历史：${ticket.history.map((entry) => `${entry.decidedAt} ${identityActionText[entry.action] || entry.action}${entry.toItemId ? ` → ${entry.toItemId}` : ""}`).join("；")}`
+      : "尚无处理历史";
+    $("identityTargetSearch").value = "";
+    renderIdentityTargets(ticket.targets);
+    $("identityPreviewRestore").hidden = ticket.status !== "archived" && ticket.status !== "dismissed" && ticket.status !== "deferred";
+    $("identityPreviewArchive").hidden = ticket.status === "archived";
+    const resolved = ["linked-auto", "linked-manual", "linked-unknown"].includes(ticket.status);
+    for (const id of ["identityPreviewLink", "identityPreviewDismiss", "identityPreviewDefer", "identityPreviewArchive"])
+      $(id).hidden = resolved;
+  }
+  function renderIdentityTargets(targets) {
+    const select = $("identityTarget");
+    const prior = select.value;
+    select.replaceChildren();
+    for (const target of targets) {
+      const option = document.createElement("option");
+      option.value = target.media.id;
+      option.textContent = `${mediaText(target.media)} · ${target.reasons.join("；")}`;
+      select.append(option);
+    }
+    if (targets.some((target) => target.media.id === prior)) select.value = prior;
+    else if (selectedCase?.recommended) select.value = selectedCase.recommended.media.id;
+    updateIdentityTargetInfo(targets);
+  }
+  function updateIdentityTargetInfo(targets = selectedCase?.targets || []) {
+    previewRequest++;
+    $("identityEpisodeReview").hidden = true;
+    $("identityEpisodeReviewCheck").checked = false;
+    const target = targets.find((entry) => entry.media.id === $("identityTarget").value);
+    $("identityTargetInfo").textContent = target
+      ? `目标：${assetText(target.assets)} · ${target.blockedReasons.length ? `阻断：${target.blockedReasons.join("；")}` : "可预览影响"}`
+      : "请选择目标作品";
+    selectedPreview = null;
+    $("identityCommit").disabled = true;
+    $("identityImpact").textContent = "";
+  }
+  async function previewIdentityAction(action, confirmEpisodeMismatch = false) {
+    if (!selectedCase) return;
+    const request = ++previewRequest;
+    const dismissedTarget = action === "restore" && selectedCase.status === "dismissed"
+      ? [...selectedCase.history].reverse().find((entry) => entry.action === "dismiss" && entry.toItemId)?.toItemId
+      : undefined;
+    if (action === "restore" && selectedCase.status === "dismissed" && !dismissedTarget) {
+      $("identityImpact").textContent = "无法找到原非同作品配对，请重新打开工单核对历史。";
+      return;
+    }
+    const input = { fromItemId: selectedCase.from.id, action, operationId: crypto.randomUUID(),
+      ...(confirmEpisodeMismatch ? { confirmEpisodeMismatch: true } : {}),
+      ...(["link", "dismiss"].includes(action) ? { toItemId: $("identityTarget").value } : {}),
+      ...(dismissedTarget ? { toItemId: dismissedTarget } : {}) };
+    $("identityCommit").disabled = true;
+    try {
+      const preview = await api.previewWatchIdentityDecision(input);
+      if (request !== previewRequest || selectedCase?.from.id !== input.fromItemId) return;
+      selectedPreview = { input, preview };
+      $("identityEpisodeReview").hidden = !preview.canConfirmEpisodeMismatch;
+      if (!preview.canConfirmEpisodeMismatch) $("identityEpisodeReviewCheck").checked = false;
+      $("identityImpact").textContent = `${identityActionText[action]}：${preview.allowed ? "允许" : "暂不可执行"} · 来源 ${assetText(preview.fromAssets)} · 目标 ${assetText(preview.toAssets)}${preview.reasons.length ? ` · ${preview.reasons.join("；")}` : ""}${preview.nextStep ? ` · 下一步：${preview.nextStep}` : ""}`;
+      $("identityCommit").disabled = !preview.allowed;
+    } catch (error) { if (request === previewRequest) identityError(error); }
+  }
+  $("linkMediaBtn").onclick = () => { $("linkMediaDialog").showModal(); void loadIdentityCases(); };
   $("linkCancel").onclick = () => $("linkMediaDialog").close();
-  $("linkConfirm").onclick = async () => {
-    const button = $("linkConfirm");
-    if (button.disabled) return;
+  $("identitySearch").oninput = renderIdentityCases;
+  $("identityStatus").onchange = renderIdentityCases;
+  $("identityTarget").onchange = () => updateIdentityTargetInfo();
+  $("identityEpisodeReviewCheck").onchange = () => void previewIdentityAction("link", $("identityEpisodeReviewCheck").checked);
+  $("identityTargetSearch").oninput = async () => {
+    if (!selectedCase) return;
+    const request = ++targetRequest;
+    try {
+      const targets = await api.searchWatchIdentityTargets({ fromItemId: selectedCase.from.id, query: $("identityTargetSearch").value });
+      if (request === targetRequest) renderIdentityTargets(targets);
+    } catch (error) { if (request === targetRequest) identityError(error); }
+  };
+  for (const [id, action] of [["identityPreviewLink", "link"], ["identityPreviewDismiss", "dismiss"],
+    ["identityPreviewDefer", "defer"], ["identityPreviewArchive", "archive"], ["identityPreviewRestore", "restore"]])
+    $(id).onclick = () => void previewIdentityAction(action);
+  $("identityCommit").onclick = async () => {
+    if (!selectedPreview?.preview.allowed) return;
+    const button = $("identityCommit");
     button.disabled = true;
     try {
-      const result = await api.linkWatchMedia({
-        fromItemId: $("linkFrom").value,
-        toItemId: $("linkTo").value,
-      });
-      if (!result) throw new Error("作品关联未返回结果，请重新打开统计页面核对。");
-      applySnapshot(result, true);
-      $("linkMediaDialog").close();
-      $("refreshStatus").textContent = "作品关联已保存，观影资产已归入目标作品。";
-    } catch (error) {
-      $("linkError").textContent = error?.message || String(error);
-    } finally {
-      button.disabled = !!linkValidation();
-    }
+      const snapshot = await api.decideWatchIdentity({ decision: selectedPreview.input, previewToken: selectedPreview.preview.token });
+      applySnapshot(snapshot, true);
+      selectedPreview = null;
+      await loadIdentityCases();
+      $("identityImpact").textContent = "操作已保存";
+    } catch (error) { identityError(error); }
   };
   $("printBtn").onclick = () => window.print();
   $("gapSelect").onchange = (e) => {

@@ -389,6 +389,12 @@ it("merges a foreign archive with one unique match and independent items on both
   expect(preview.unlinked).toBe(1);
   const merged = await store.importData("target", userId, sourcePath, "merge");
   expect(merged.identityLinks?.["legacy:source:shared-old"]).toBe("shared-new");
+  expect(merged.identityAutoLinks).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      fromItemId: "legacy:source:shared-old", toItemId: "shared-new",
+      evidenceKey: expect.any(String), linkedAt: expect.any(String),
+    }),
+  ]));
   expect(merged.media.map((item) => item.id)).toEqual(
     expect.arrayContaining([
       "shared-new",

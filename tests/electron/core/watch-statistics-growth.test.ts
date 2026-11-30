@@ -148,11 +148,25 @@ it("grows an empty archive through playback, new seasons, remapping and restored
   expect(remapped.confirmations?.find((entry) => entry.id === confirmationId)?.itemId).toBe(
     ids.replacement,
   );
+  expect(remapped.identityAutoLinks).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      fromItemId: ids.movie,
+      toItemId: ids.replacement,
+      evidenceKey: expect.any(String),
+      linkedAt: expect.any(String),
+    }),
+  ]));
   const archive = join(directory, "growth.json");
   await store.exportData("old", uid, archive);
   const newUser = "d".repeat(32);
   const restored = await store.importData("new", newUser, archive);
   expect(restored.records.some((entry) => entry.id === recordId)).toBe(true);
+  expect(restored.identityAutoLinks).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      fromItemId: `legacy:old:${ids.movie}`,
+      toItemId: `legacy:old:${ids.replacement}`,
+    }),
+  ]));
   reportUserId = newUser;
   events.splice(0, events.length, [
     "2026-11-27 10:00:00",

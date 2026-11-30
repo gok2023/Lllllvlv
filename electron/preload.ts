@@ -23,6 +23,10 @@ const api: DesktopAPI = {
   getWatchStatistics: () => ipcRenderer.invoke("app:watch-statistics"),
   correctWatchLibrary: (input) => ipcRenderer.invoke("app:watch-statistics-correct-library", input),
   linkWatchMedia: (input) => ipcRenderer.invoke("app:watch-statistics-link-media", input),
+  listWatchIdentityCases: () => ipcRenderer.invoke("app:watch-identity-cases"),
+  searchWatchIdentityTargets: (input) => ipcRenderer.invoke("app:watch-identity-targets", input),
+  previewWatchIdentityDecision: (input) => ipcRenderer.invoke("app:watch-identity-preview", input),
+  decideWatchIdentity: (input) => ipcRenderer.invoke("app:watch-identity-decide", input),
   reviewWatchStatistics: (input) => ipcRenderer.invoke("app:watch-statistics-review", input),
   previewWatchStatisticsReview: (input) =>
     ipcRenderer.invoke("app:watch-statistics-review-preview", input),

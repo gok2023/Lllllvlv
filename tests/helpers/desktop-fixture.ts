@@ -82,6 +82,14 @@ export function createDesktopFixture() {
     previewWatchStatisticsReview: vi.fn(async () => {
       throw new Error("No statistics fixture");
     }),
+    listWatchIdentityCases: vi.fn(async () => []),
+    searchWatchIdentityTargets: vi.fn(async () => []),
+    previewWatchIdentityDecision: vi.fn(async () => {
+      throw new Error("No identity fixture");
+    }),
+    decideWatchIdentity: vi.fn(async () => {
+      throw new Error("No identity fixture");
+    }),
     refreshWatchStatistics: vi.fn(async () => {
       throw new Error("No Jellyfin session");
     }),

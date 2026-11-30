@@ -552,6 +552,18 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
           case "linkWatchMedia":
             operation = runtime.api.linkWatchMedia(message.args?.[0]);
             break;
+          case "listWatchIdentityCases":
+            operation = runtime.api.listWatchIdentityCases();
+            break;
+          case "searchWatchIdentityTargets":
+            operation = runtime.api.searchWatchIdentityTargets(message.args?.[0]);
+            break;
+          case "previewWatchIdentityDecision":
+            operation = runtime.api.previewWatchIdentityDecision(message.args?.[0]);
+            break;
+          case "decideWatchIdentity":
+            operation = runtime.api.decideWatchIdentity(message.args?.[0]);
+            break;
           case "correctWatchLibrary":
             operation = runtime.api.correctWatchLibrary(message.args?.[0]);
             break;

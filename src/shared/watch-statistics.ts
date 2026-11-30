@@ -55,6 +55,67 @@ export interface WatchCandidate {
   evidenceIds: string[];
   status: "accumulating" | "pending" | "later" | "ignored";
 }
+export type WatchIdentityStatus =
+  | "pending" | "linked-auto" | "linked-manual" | "linked-unknown" | "dismissed" | "deferred"
+  | "asset-conflict" | "archived";
+export interface WatchIdentityAssetCounts {
+  records: number;
+  confirmations: number;
+  backfill: number;
+  candidates: number;
+  corrections: number;
+}
+export interface WatchIdentityTarget {
+  media: WatchMedia;
+  score: number;
+  reasons: string[];
+  blockedReasons: string[];
+  assets: WatchIdentityAssetCounts;
+}
+export interface WatchIdentityTicket {
+  id: string;
+  evidenceKey: string;
+  status: WatchIdentityStatus;
+  from: WatchMedia;
+  fromAssets: WatchIdentityAssetCounts;
+  recommended?: WatchIdentityTarget;
+  targets: WatchIdentityTarget[];
+  reasons: string[];
+  history: WatchIdentityDecision[];
+}
+export interface WatchIdentityDecision {
+  fromItemId: string;
+  toItemId?: string;
+  action: "dismiss" | "defer" | "archive" | "restore" | "link";
+  evidenceKey: string;
+  decidedAt: string;
+  operationId?: string;
+}
+export interface WatchIdentityAutoLink {
+  fromItemId: string;
+  toItemId: string;
+  evidenceKey: string;
+  linkedAt: string;
+}
+export interface WatchIdentityDecisionInput {
+  fromItemId: string;
+  toItemId?: string;
+  action: WatchIdentityDecision["action"];
+  operationId?: string;
+  confirmEpisodeMismatch?: boolean;
+}
+export interface WatchIdentityDecisionPreview {
+  token: string;
+  allowed: boolean;
+  reasons: string[];
+  nextStep?: string;
+  canConfirmEpisodeMismatch?: boolean;
+  from: WatchMedia;
+  to?: WatchMedia;
+  fromAssets: WatchIdentityAssetCounts;
+  toAssets?: WatchIdentityAssetCounts;
+  evidenceKey: string;
+}
 export type WatchReviewAction =
   | { action: "confirm" | "ignore" | "later"; itemIds: string[] }
   | { action: "confirmDirect"; itemIds: string[] }
@@ -116,6 +177,11 @@ export interface WatchStatisticsSnapshot {
   revokedConfirmationIds?: string[];
   identityLinks?: Record<string, string>;
   identityConflicts?: { fromItemId: string; toItemId: string; reason: string }[];
+  identityDecisions?: WatchIdentityDecision[];
+  /** Provenance for automatic links created after identity tickets were introduced. */
+  identityAutoLinks?: WatchIdentityAutoLink[];
+  /** IDs observed in the latest complete catalog scan; absent in older archives. */
+  catalogItemIds?: string[];
 }
 export interface WatchStatisticsImportPreview {
   version: number;

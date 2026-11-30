@@ -268,6 +268,19 @@ export interface DesktopAPI {
     this: void,
     input: { fromItemId: string; toItemId: string },
   ): Promise<import("./watch-statistics").WatchStatisticsSnapshot>;
+  listWatchIdentityCases(this: void): Promise<import("./watch-statistics").WatchIdentityTicket[]>;
+  searchWatchIdentityTargets(
+    this: void,
+    input: { fromItemId: string; query: string },
+  ): Promise<import("./watch-statistics").WatchIdentityTarget[]>;
+  previewWatchIdentityDecision(
+    this: void,
+    input: import("./watch-statistics").WatchIdentityDecisionInput,
+  ): Promise<import("./watch-statistics").WatchIdentityDecisionPreview>;
+  decideWatchIdentity(
+    this: void,
+    input: { decision: import("./watch-statistics").WatchIdentityDecisionInput; previewToken: string },
+  ): Promise<import("./watch-statistics").WatchStatisticsSnapshot>;
   reviewWatchStatistics(
     this: void,
     input: import("./watch-statistics").WatchReviewAction,

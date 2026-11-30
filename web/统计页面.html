@@ -1289,6 +1289,26 @@
       .library-dialog {
         width: min(520px, 90vw);
       }
+      #linkMediaDialog {
+        box-sizing: border-box; width: min(1040px, calc(100vw - 32px));
+        max-width: min(1040px, calc(100vw - 32px)); max-height: min(88dvh, 900px);
+        overflow: auto;
+      }
+      .identity-list { display: grid; gap: 8px; max-height: 22dvh; overflow: auto; margin: 12px 0; }
+      .identity-ticket { width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+      .identity-detail { border-top: 1px solid var(--line2); padding-top: 12px; max-height: 44dvh; overflow: auto; overflow-wrap: anywhere; }
+      .identity-detail h4 { margin: 0 0 8px; }
+      .identity-detail input, .identity-detail select, #identitySearch, #identityStatus {
+        min-height: 40px; padding: 7px 10px; border: 1px solid var(--line2);
+        border-radius: 6px; background: var(--panel2); color: var(--text);
+      }
+      .identity-detail input, .identity-detail select { width: 100%; margin: 6px 0; }
+      #identityError { color: var(--red); }
+      @media (max-width: 640px) {
+        #linkMediaDialog { padding: 16px; }
+        .identity-list { max-height: 20dvh; }
+        .identity-detail { max-height: 42dvh; }
+      }
       .library-dialog > label {
         display: block;
         margin: 14px 0 7px;
@@ -1765,20 +1785,44 @@
       </div>
     </dialog>
     <dialog id="linkMediaDialog" class="import-dialog library-dialog">
-      <h3>关联旧作品</h3>
-      <p class="hint">
-        仅在确认两项是同一作品时关联。观影资产会立即归入目标作品，关联规则在后续同步中沿用；原始播放记录
-        ID 保持不变。
-      </p>
-      <label for="linkFrom">旧作品</label>
-      <select id="linkFrom"></select>
-      <label for="linkTo">当前作品</label>
-      <select id="linkTo"></select>
-      <p id="linkImpact" class="hint"></p>
-      <p id="linkError" role="alert"></p>
+      <h3>作品身份工单</h3>
+      <p class="hint">逐项核对来源与证据。推荐仅供参考，操作前请查看影响预览。</p>
+      <div class="review-tools">
+        <input id="identitySearch" type="search" placeholder="搜索作品或 ID" aria-label="搜索工单" />
+        <select id="identityStatus" aria-label="筛选工单状态">
+          <option value="active">待处理</option><option value="all">全部</option>
+          <option value="pending">待处理原项</option><option value="asset-conflict">人工核对</option>
+          <option value="deferred">稍后处理</option>
+          <option value="archived">已归档</option><option value="dismissed">非同作品</option>
+          <option value="linked-auto">自动完成</option><option value="linked-manual">人工完成</option>
+          <option value="linked-unknown">历史关联已完成</option>
+        </select>
+      </div>
+      <p id="identityCount" class="hint"></p>
+      <div id="identityList" class="identity-list"></div>
+      <section id="identityDetail" class="identity-detail" hidden>
+        <h4 id="identityTitle"></h4>
+        <p id="identityReasons" class="hint"></p>
+        <p id="identityFrom" class="hint"></p>
+        <p id="identityRecommendation" class="hint"></p>
+        <input id="identityTargetSearch" type="search" placeholder="搜索当前作品或 ID" aria-label="搜索目标作品" />
+        <select id="identityTarget" aria-label="选择目标作品"></select>
+        <p id="identityTargetInfo" class="hint"></p>
+        <p id="identityHistory" class="hint"></p>
+        <div class="review-tools">
+          <button class="soft-btn" id="identityPreviewLink" type="button">预览关联</button>
+          <button class="soft-btn" id="identityPreviewDismiss" type="button">标记非同作品</button>
+          <button class="soft-btn" id="identityPreviewDefer" type="button">稍后处理</button>
+          <button class="soft-btn" id="identityPreviewArchive" type="button">归档</button>
+          <button class="soft-btn" id="identityPreviewRestore" type="button">恢复</button>
+        </div>
+        <p id="identityImpact" class="hint"></p>
+        <label id="identityEpisodeReview" hidden><input id="identityEpisodeReviewCheck" type="checkbox" /> 我已核对 Jellyfin 中这两项确为同一单集；季集序号不同仍要关联</label>
+        <button class="soft-btn" id="identityCommit" type="button" disabled>确认此操作</button>
+      </section>
+      <p id="identityError" role="alert"></p>
       <div class="import-actions">
-        <button class="soft-btn" id="linkCancel" type="button">取消</button
-        ><button class="soft-btn" id="linkConfirm" type="button">确认关联</button>
+        <button class="soft-btn" id="linkCancel" type="button">关闭</button>
       </div>
     </dialog>
     <dialog id="libraryDialog" class="import-dialog library-dialog">

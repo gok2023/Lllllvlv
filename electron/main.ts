@@ -1212,6 +1212,11 @@ function setupIPC() {
             throw new Error(error.message);
           throw new Error("无法读取 Playback Reporting 数据库，请检查所选文件");
         }
+        if (channel.startsWith("app:watch-identity") && error instanceof Error) {
+          const safe = ["尚无观影统计数据", "旧作品不存在", "身份预览已过期，请重新核对", "无法读取工单档案", "无法备份工单档案", "无法写入工单档案"];
+          if (safe.includes(error.message)) throw new Error(error.message);
+          throw new Error("作品身份工单操作失败，请重新打开工单核对");
+        }
         if (channel.startsWith("app:watch-statistics") && error instanceof Error)
           throw new Error(
             channel.includes("import") || channel.includes("export") || channel.includes("review") ||
@@ -1340,6 +1345,41 @@ function setupIPC() {
       parsed.fromItemId,
       parsed.toItemId,
     );
+    await publishWatch(snapshot, userId);
+    return snapshot;
+  });
+  const watchIdentityDecisionSchema = z.object({
+    fromItemId: z.string().min(1),
+    toItemId: z.string().min(1).optional(),
+    action: z.enum(["link", "dismiss", "defer", "archive", "restore"]),
+    operationId: z.uuid().optional(),
+    confirmEpisodeMismatch: z.boolean().optional(),
+  }).strict();
+  const watchIdentityScope = async () => {
+    const server = watchServer();
+    await watchIdentity().catch(() => {});
+    const userId = await watchUserId(server.id);
+    if (!userId) throw new Error("请先在「服务」中登录 Jellyfin");
+    return { server, userId };
+  };
+  handle("app:watch-identity-cases", async () => {
+    const { server, userId } = await watchIdentityScope();
+    return watchStatistics.listWatchIdentityCases(server.id, userId);
+  });
+  handle("app:watch-identity-targets", async (input) => {
+    const { fromItemId, query } = z.object({ fromItemId: z.string().min(1), query: z.string().max(200) }).strict().parse(input);
+    const { server, userId } = await watchIdentityScope();
+    return watchStatistics.searchWatchIdentityTargets(server.id, userId, fromItemId, query);
+  });
+  handle("app:watch-identity-preview", async (input) => {
+    const decision = watchIdentityDecisionSchema.parse(input);
+    const { server, userId } = await watchIdentityScope();
+    return watchStatistics.previewWatchIdentityDecision(server.id, userId, decision);
+  });
+  handle("app:watch-identity-decide", async (input) => {
+    const parsed = z.object({ decision: watchIdentityDecisionSchema, previewToken: z.string().min(1) }).strict().parse(input);
+    const { server, userId } = await watchIdentityScope();
+    const snapshot = await watchStatistics.decideWatchIdentity(server.id, userId, parsed.decision, parsed.previewToken);
     await publishWatch(snapshot, userId);
     return snapshot;
   });
