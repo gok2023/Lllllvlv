@@ -1289,26 +1289,6 @@
       .library-dialog {
         width: min(520px, 90vw);
       }
-      #linkMediaDialog {
-        box-sizing: border-box; width: min(1040px, calc(100vw - 32px));
-        max-width: min(1040px, calc(100vw - 32px)); max-height: min(88dvh, 900px);
-        overflow: auto;
-      }
-      .identity-list { display: grid; gap: 8px; max-height: 22dvh; overflow: auto; margin: 12px 0; }
-      .identity-ticket { width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-      .identity-detail { border-top: 1px solid var(--line2); padding-top: 12px; max-height: 44dvh; overflow: auto; overflow-wrap: anywhere; }
-      .identity-detail h4 { margin: 0 0 8px; }
-      .identity-detail input, .identity-detail select, #identitySearch, #identityStatus {
-        min-height: 40px; padding: 7px 10px; border: 1px solid var(--line2);
-        border-radius: 6px; background: var(--panel2); color: var(--text);
-      }
-      .identity-detail input, .identity-detail select { width: 100%; margin: 6px 0; }
-      #identityError { color: var(--red); }
-      @media (max-width: 640px) {
-        #linkMediaDialog { padding: 16px; }
-        .identity-list { max-height: 20dvh; }
-        .identity-detail { max-height: 42dvh; }
-      }
       .library-dialog > label {
         display: block;
         margin: 14px 0 7px;
@@ -1785,11 +1765,14 @@
       </div>
     </dialog>
     <dialog id="linkMediaDialog" class="import-dialog library-dialog">
-      <h3>作品身份工单</h3>
-      <p class="hint">逐项核对来源与证据。推荐仅供参考，操作前请查看影响预览。</p>
-      <div class="review-tools">
+      <header class="identity-head">
+        <div><h3>作品身份工单</h3><p class="hint">逐项核对来源与证据；推荐仅供参考。</p></div>
+        <button class="soft-btn" id="linkCancel" type="button">关闭</button>
+      </header>
+      <div class="identity-toolbar">
         <input id="identitySearch" type="search" placeholder="搜索作品或 ID" aria-label="搜索工单" />
-        <select id="identityStatus" aria-label="筛选工单状态">
+        <div id="identityStatusPills" class="identity-status-pills" role="group" aria-label="筛选工单状态"></div>
+        <select id="identityStatus" aria-label="筛选工单状态" hidden>
           <option value="active">待处理</option><option value="all">全部</option>
           <option value="pending">待处理原项</option><option value="asset-conflict">人工核对</option>
           <option value="deferred">稍后处理</option>
@@ -1799,31 +1782,45 @@
         </select>
       </div>
       <p id="identityCount" class="hint"></p>
-      <div id="identityList" class="identity-list"></div>
-      <section id="identityDetail" class="identity-detail" hidden>
-        <h4 id="identityTitle"></h4>
-        <p id="identityReasons" class="hint"></p>
-        <p id="identityFrom" class="hint"></p>
-        <p id="identityRecommendation" class="hint"></p>
-        <input id="identityTargetSearch" type="search" placeholder="搜索当前作品或 ID" aria-label="搜索目标作品" />
-        <select id="identityTarget" aria-label="选择目标作品"></select>
-        <p id="identityTargetInfo" class="hint"></p>
-        <p id="identityHistory" class="hint"></p>
-        <div class="review-tools">
-          <button class="soft-btn" id="identityPreviewLink" type="button">预览关联</button>
-          <button class="soft-btn" id="identityPreviewDismiss" type="button">标记非同作品</button>
-          <button class="soft-btn" id="identityPreviewDefer" type="button">稍后处理</button>
-          <button class="soft-btn" id="identityPreviewArchive" type="button">归档</button>
-          <button class="soft-btn" id="identityPreviewRestore" type="button">恢复</button>
-        </div>
-        <p id="identityImpact" class="hint"></p>
-        <label id="identityEpisodeReview" hidden><input id="identityEpisodeReviewCheck" type="checkbox" /> 我已核对 Jellyfin 中这两项确为同一单集；季集序号不同仍要关联</label>
-        <button class="soft-btn" id="identityCommit" type="button" disabled>确认此操作</button>
-      </section>
-      <p id="identityError" role="alert"></p>
-      <div class="import-actions">
-        <button class="soft-btn" id="linkCancel" type="button">关闭</button>
+      <div class="identity-workspace">
+        <div id="identityList" class="identity-list" aria-label="身份工单列表"></div>
+        <section id="identityDetail" class="identity-detail" hidden>
+          <div class="identity-detail-scroll">
+            <h4 id="identityTitle"></h4>
+            <p id="identityReasons" class="hint identity-reasons"></p>
+            <p id="identityRecommendation" class="hint"></p>
+            <div class="identity-compare">
+              <div><strong>旧作品</strong><h5 id="identityFromName"></h5><p id="identityFromAssets" class="hint"></p></div>
+              <div><strong>当前目标</strong><h5 id="identityTargetName"></h5><p id="identityTargetAssets" class="hint"></p></div>
+            </div>
+            <div id="identityRecommendations" class="identity-recommendations" aria-label="推荐目标"></div>
+            <div id="identityTargetSearchWrap" class="identity-target-search" hidden>
+              <input id="identityTargetSearch" type="search" placeholder="搜索当前作品或 ID" aria-label="搜索目标作品" />
+              <select id="identityTarget" aria-label="选择目标作品"></select>
+            </div>
+            <details id="identityMoreDetails" class="identity-more-details">
+              <summary>技术信息与处理历史</summary>
+              <p id="identityFrom" class="hint"></p>
+              <p id="identityTargetInfo" class="hint"></p>
+              <p id="identityAllReasons" class="hint"></p>
+              <p id="identityHistory" class="hint"></p>
+            </details>
+            <p id="identityImpact" class="hint identity-impact"></p>
+          </div>
+          <div class="identity-actions">
+            <div class="identity-action-options">
+              <button class="soft-btn" id="identityPreviewLink" type="button">预览关联</button>
+              <button class="soft-btn" id="identityPreviewDismiss" type="button">标记非同作品</button>
+              <button class="soft-btn" id="identityPreviewDefer" type="button">稍后处理</button>
+              <button class="soft-btn" id="identityPreviewArchive" type="button">归档</button>
+              <button class="soft-btn" id="identityPreviewRestore" type="button">恢复</button>
+            </div>
+            <label id="identityEpisodeReview" hidden><input id="identityEpisodeReviewCheck" type="checkbox" /> 我已核对 Jellyfin 中这两项确为同一单集；季集序号不同仍要关联</label>
+            <button class="soft-btn" id="identityCommit" type="button" disabled>确认此操作</button>
+          </div>
+        </section>
       </div>
+      <p id="identityError" role="alert"></p>
     </dialog>
     <dialog id="libraryDialog" class="import-dialog library-dialog">
       <h3>修改播放记录媒体库</h3>

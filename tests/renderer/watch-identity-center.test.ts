@@ -18,16 +18,25 @@ it("renders server recommendations and history, previews impact, then submits a 
     "linkCancel",
     "identitySearch",
     "identityStatus",
+    "identityStatusPills",
     "identityCount",
     "identityList",
     "identityDetail",
     "identityTitle",
     "identityReasons",
     "identityFrom",
+    "identityFromName",
+    "identityFromAssets",
     "identityRecommendation",
+    "identityRecommendations",
+    "identityTargetSearchWrap",
+    "identityMoreDetails",
+    "identityAllReasons",
     "identityTargetSearch",
     "identityTarget",
     "identityTargetInfo",
+    "identityTargetName",
+    "identityTargetAssets",
     "identityHistory",
     "identityPreviewLink",
     "identityPreviewDismiss",
@@ -123,7 +132,24 @@ it("renders server recommendations and history, previews impact, then submits a 
   }) as { loadIdentityCases: () => Promise<void>; selectIdentityCase: (ticket: unknown) => void };
   await center.loadIdentityCases();
   expect($("identityCount").textContent).toContain("1 / 1");
+  expect($("identityList").firstElementChild?.classList.contains("is-selected")).toBe(true);
+  expect($("identityList").firstElementChild?.children).toHaveLength(3);
+  expect($("identityRecommendations").querySelectorAll(".identity-recommendation")).toHaveLength(1);
+  expect($("identityStatusPills").querySelectorAll(".identity-pill").length).toBeGreaterThan(1);
+  ($("identityStatusPills").querySelector('[data-status="all"]') as HTMLButtonElement).click();
+  expect(($("identityStatus") as HTMLSelectElement).value).toBe("all");
+  expect($("identityList").firstElementChild?.classList.contains("is-selected")).toBe(true);
+  expect($("identityTargetSearchWrap").hidden).toBe(true);
+  (
+    $("identityRecommendations").querySelector(".identity-search-other") as HTMLButtonElement
+  ).click();
+  expect($("identityTargetSearchWrap").hidden).toBe(false);
   center.selectIdentityCase(ticket);
+  expect($("identityTitle").textContent).not.toContain("ticket-1");
+  expect($("identityFromName").textContent).toContain("旧片");
+  expect($("identityTargetName").textContent).toContain("新片");
+  expect($("identityFromAssets").textContent).toContain("播放 1");
+  expect($("identityFrom").textContent).toContain("ticket-1");
   expect($("identityRecommendation").textContent).toContain("同一 TMDb");
   expect($("identityHistory").textContent).toContain("稍后处理");
   ($("identityPreviewLink") as HTMLElement).click();
