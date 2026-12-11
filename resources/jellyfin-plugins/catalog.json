@@ -509,7 +509,7 @@
         "assemblies": ["ScopedImport.dll"]
       },
       "files": {
-        "ScopedImport.dll": "cc9484e0a683efde4950d709c0d683c5fa0273edad8047f146f9eed13d63ff19",
+        "ScopedImport.dll": "9f52d7ccbbedbf73301765524981ec334c8152cec6d484ccdb1d257b7496241c",
         "meta.json": "c2d0a6eee0793d7e6749d082a014427852af2308079a158c6b40c014f916c7e8"
       },
       "nameEn": "Scoped Import",

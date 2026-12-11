@@ -13,7 +13,7 @@ import {
 
 const execFileAsync = promisify(execFile);
 const bundleUrl =
-  "https://raw.githubusercontent.com/gok2023/Lllllvlv/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts/jellyfin-plugins-windows-20261122-hss-layouts.zip";
+  "https://raw.githubusercontent.com/gok2023/Lllllvlv/62e8e86acf1b7ab7d61d97e420331c328d3a108f/20261211-scoped-import-batch1/jellyfin-plugins-windows-20261211-scoped-batch1.zip";
 const maxZipBytes = 256 * 1024 * 1024;
 const allowedRedirectHosts = new Set(["raw.githubusercontent.com"]);
 
