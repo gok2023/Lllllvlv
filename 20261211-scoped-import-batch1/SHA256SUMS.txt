@@ -1,0 +1,1 @@
+4c101e44ba4301a9a0a29d01bee4e93ccdad1f5c5298dc7cefd54d5e92f093fb  jellyfin-plugins-windows-20261211-scoped-batch1.zip
