@@ -2,6 +2,8 @@
 
 当前应用名称统一写作 **Lllllvlv**。运行图标由 [个人品牌图标](../../assets/personal/app-icon.png) 提供，打包与界面使用 `resources/icon.*`、`public/icon.png`；界面文字由 [Brand.tsx](../../src/components/shared/Brand.tsx) 呈现。
 
+界面文案、托盘、服务端看到的产品名和当前使用文档采用 Lllllvlv。保留 `cn.elonzh.freebo`、包名 `freebo`、数据目录 `Freebo` 及位置指针 `Freebo-data-location.json`，避免断开 Windows 旧安装和用户数据。启动协议、预加载桥、内部字体名和开发环境变量也沿用原标识。Windows 已有的旧安装记录只有在安装器完成升级后才会更新。
+
 以下内容记录上游 Freebo 的历史品牌素材及许可，不是当前 Lllllvlv 标志或图标的使用规范。`assets/brand/freebo/` 与 `docs/brand/brand-kit/` 保留作为上游来源和复现资料。
 
 Freebo 使用友好的导盲犬标识与真实 Atma SemiBold 字标；原界面设计记录见 [界面设计](../design.md)。历史素材位于 `assets/brand/freebo/`。

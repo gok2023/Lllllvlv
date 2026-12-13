@@ -23,9 +23,9 @@ flowchart LR
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A 核心媒体库目录        | `Users/{userId}/Views` 的 `Items[].Id/Name`                                                                                                                            | ID 字符串、名称字符串；包括空库。用于归属目录，不是逐次观看证据。Jellyfin 10.11.11 中该路由仍可用但已标记废弃，委托 `UserViews?userId=`。                                                                                                                                                                                                                     |
 | A 核心媒体及用户状态    | `Users/{userId}/Items` 分页或指定 `Ids`；`Id/Type/Name/ParentId/SeriesId/ParentIndexNumber/IndexNumber/RunTimeTicks/ProductionYear/Genres/People/ProviderIds/UserData` | ID、名称、类型是字符串，季集号、年份、ticks 是数字，genres 是字符串数组，People 是对象数组，ProviderIds 是字符串映射；ticks 为 100 ns，换算秒。`UserData.Played` 是布尔，`PlayCount` 是数字，`LastPlayedDate` 是时间文本，`PlaybackPositionTicks` 是数字。`PlayCount` 不推算重温次数。该旧路由在 Jellyfin 10.11.11 仍可用但已标记废弃，委托 `Items?userId=`。 |
-| B 插件 HTTP             | Playback Reporting `POST user_usage_stats/submit_custom_query`，`CustomQueryString` 查询 `PlaybackActivity`，`ReplaceUserId: false`                                    | 响应有拼作 `colums` 的字符串列名数组、`results` 的二维数组和 `message` 字符串。数据库单元格经插件序列化为字符串，Freebo 显式将 `PlayDuration` 转成数字。插件接口需要管理员权限。                                                                                                                                                                              |
+| B 插件 HTTP             | Playback Reporting `POST user_usage_stats/submit_custom_query`，`CustomQueryString` 查询 `PlaybackActivity`，`ReplaceUserId: false`                                    | 响应有拼作 `colums` 的字符串列名数组、`results` 的二维数组和 `message` 字符串。数据库单元格经插件序列化为字符串，Lllllvlv 显式将 `PlayDuration` 转成数字。插件接口需要管理员权限。                                                                                                                                                                              |
 | C 本机 SQLite           | `System/Info.ProgramDataPath` 辅助定位；Windows 本机 `playback_reporting.db` 的 `PlaybackActivity`                                                                     | B 失败后本机只读查询九列：`DateCreated` 为 DATETIME，经 SQL 转 TEXT；`UserId/ItemId/ItemType/ItemName/ClientName/DeviceName/PlaybackMethod` 为 TEXT，`PlayDuration` 为 INT。手动路径及 System/Info 候选会先于进程核实，因此仅自动进程候选可称为端口归属核实。                                                                                                 |
-| D Freebo 派生与用户资产 | `WatchStatisticsSnapshot`、`WatchConfirmation`、`WatchBackfill`、`corrections`                                                                                         | `records[].durationSec`、估算时长与运行时长为秒数；`startAt`、`baselineAt`、`confirmedAt` 为时间字符串；确认 ID、作品 ID、记录 ID 为字符串；修正是记录或作品 ID 到媒体库 ID 的字符串映射。它们不是上游原始字段。                                                                                                                                              |
+| D Lllllvlv 派生与用户资产 | `WatchStatisticsSnapshot`、`WatchConfirmation`、`WatchBackfill`、`corrections`                                                                                         | `records[].durationSec`、估算时长与运行时长为秒数；`startAt`、`baselineAt`、`confirmedAt` 为时间字符串；确认 ID、作品 ID、记录 ID 为字符串；修正是记录或作品 ID 到媒体库 ID 的字符串映射。它们不是上游原始字段。                                                                                                                                              |
 
 ### 哪些事实必须随档案保存
 
@@ -66,9 +66,9 @@ flowchart LR
 
 Jellyfin ID 去掉连字符并转小写；文件按服务器 ID 与用户 ID 隔离。逐次记录 ID 由规范化用户 ID、作品 ID、原始 `DateCreated`、客户端名和设备名组成；`sourceKey` 保留后四者。改变字段、拼接、日期标准化或身份范围会影响去重、修正键、候选证据及导入后的继续同步，须先设计旧档案兼容。相隔一秒且源时间不同的事件分别保留。同一批插件响应若返回完整事件键相同的两行，同步报错并保存旧档，需核对插件原始记录。上游单次只提供一行时无法推断是否存在已合并的同键事件。SQLite 有 `rowid`，但当前查询未使用它，也不能假定它跨数据库重建稳定。
 
-插件 `DateCreated` 可能不带时区偏移；当前代码把它按**运行 Freebo 的本机时区**解析为 ISO 时间，原始文本另存于 `rawDate`。重读已经匹配的事件保留档案中既有的 `startAt`。首次采集时服务与客户端时区不同时可能偏移；勿未经数据迁移改变解释方式。增量同步按快照 `cursor` 回看七天的插件记录，合并时按稳定 ID 去重；完整同步保留既有档案、确认和修正。超过回看窗口才写入或更正的旧记录需要手动完整同步核查。当前解析要求完整九列和合法行，仅识别插件 v17 的精确空结果消息配空列、空行；畸形响应走本机数据库回退，不能当空历史。
+插件 `DateCreated` 可能不带时区偏移；当前代码把它按**运行 Lllllvlv 的本机时区**解析为 ISO 时间，原始文本另存于 `rawDate`。重读已经匹配的事件保留档案中既有的 `startAt`。首次采集时服务与客户端时区不同时可能偏移；勿未经数据迁移改变解释方式。增量同步按快照 `cursor` 回看七天的插件记录，合并时按稳定 ID 去重；完整同步保留既有档案、确认和修正。超过回看窗口才写入或更正的旧记录需要手动完整同步核查。当前解析要求完整九列和合法行，仅识别插件 v17 的精确空结果消息配空列、空行；畸形响应走本机数据库回退，不能当空历史。
 
-[路径定位器](../electron/core/watch-statistics-path.ts)先限定本机地址和 Windows，然后依次尝试保存的手动路径、`System/Info.ProgramDataPath`、监听端口所属 Jellyfin 进程的 `--datadir`/`-d`、Freebo 进程可见的 `JELLYFIN_DATA_DIR`、注册表 `DataFolder`、`ProgramData`、`LOCALAPPDATA`、已保存的自动路径。各候选均验证文件名与九列。手动路径和 System/Info 候选在进程核实之前；其余环境及系统目录候选也不能证明文件一定属于该进程。代理、容器、多实例和路径重用时必须人工核对。
+[路径定位器](../electron/core/watch-statistics-path.ts)先限定本机地址和 Windows，然后依次尝试保存的手动路径、`System/Info.ProgramDataPath`、监听端口所属 Jellyfin 进程的 `--datadir`/`-d`、Lllllvlv 进程可见的 `JELLYFIN_DATA_DIR`、注册表 `DataFolder`、`ProgramData`、`LOCALAPPDATA`、已保存的自动路径。各候选均验证文件名与九列。手动路径和 System/Info 候选在进程核实之前；其余环境及系统目录候选也不能证明文件一定属于该进程。代理、容器、多实例和路径重用时必须人工核对。
 
 完整扫描中，删除的作品保留旧元数据及原媒体库。重新入库仅在明确且唯一的 TMDb/IMDb/TVDb 类型标识匹配时重映射非单集作品；单集依已匹配的系列及季集号重映射。标题不能作为跨作品身份。修正展示优先级是单次记录、同 ItemId 作品规则、同步归属、未匹配；历史补录只用作品规则，单次修正不改原始作品元数据。
 
@@ -104,12 +104,12 @@ Jellyfin ID 去掉连字符并转小写；文件按服务器 ID 与用户 ID 隔
 
 ## 升级与排查
 
-1. 记录 Freebo、Jellyfin、Playback Reporting 版本、操作系统、服务是否本机及当前用户 ID；保留快照、独立修正文件和版本化导出，勿提交令牌、数据库、完整日志或用户观看数据。
+1. 记录 Lllllvlv、Jellyfin、Playback Reporting 版本、操作系统、服务是否本机及当前用户 ID；保留快照、独立修正文件和版本化导出，勿提交令牌、数据库、完整日志或用户观看数据。
 2. 先确认同一用户的 `Views` 与分页 `Items` 返回目录和作品，再以管理员权限核查插件接口的 HTTP 状态、`colums/results/message`、九列名称及单元格类型。区分真实空结果、权限失败和响应结构变化；核对插件表与 `PlayDuration` 的语义。
-3. 对比一条已知播放在插件原始 `DateCreated`、Freebo `rawDate/startAt`、作品 ID、用户 ID、秒数及客户端/设备中的值。跨时区先核对客户端与服务端本地时间；重复或缺失先核对稳定 ID、七天回看及是否做过完整同步。
+3. 对比一条已知播放在插件原始 `DateCreated`、Lllllvlv `rawDate/startAt`、作品 ID、用户 ID、秒数及客户端/设备中的值。跨时区先核对客户端与服务端本地时间；重复或缺失先核对稳定 ID、七天回看及是否做过完整同步。
 4. API 不可用且是 Windows 本机服务时，检查进程、端口、配置来源和只读数据库路径；远端或非 Windows 不使用此回退。用完整同步核对媒体库与缺失作品，检查旧作品重映射是否具有唯一提供商标识。
 5. 对比快照、修正文件、确认与估算基线和导出内容；先在隔离用户数据目录复现升级或导入，再记录哪一层发生变化。涉及统计契约的变更做必要的现有检查和手动验收，不以一般播放集成检查代替。
-6. 成功后更新版本矩阵：Freebo 提交或版本、Jellyfin 与插件版本、操作系统、HTTP/本机数据库来源、是否完整同步、已验证场景与未验证范围。
+6. 成功后更新版本矩阵：Lllllvlv 提交或版本、Jellyfin 与插件版本、操作系统、HTTP/本机数据库来源、是否完整同步、已验证场景与未验证范围。
 
 ## 未来统计源：能力研究，未实现
 

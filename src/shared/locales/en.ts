@@ -79,9 +79,19 @@ export const en = {
   patchDownloaded: "Patch v{{version}} is ready · {{size}} KB. It will apply on next launch.",
   patchRecovered: "The patch failed to start. A working version has been restored.",
   patchRollback: "Roll back and restart",
+  patchHistory: "Update history for this version",
+  patchRestored: "Restored functionality from {{version}}",
   patchRollbackDescription:
     "Playback will stop. The previous version will be restored and this patch skipped. Settings and watch history will be kept.",
   updateManual: "Download updates for this build from the releases page.",
+  upgradeProfile:
+    "Update paused. Move your data outside the installation folder in Settings → Diagnostics, then restart and verify your data. Do not uninstall the old version.",
+  upgradeOccupied:
+    "Update paused. The installation folder contains other files or projects. Separate these from the app before upgrading. Do not uninstall the old version.",
+  upgradeRegistration:
+    "Update paused. Check the registered installation path, version and uninstaller. Do not delete the installation folder.",
+  upgradeCheckFailed:
+    "The installation folder could not be checked. The update was paused and the app will keep running.",
   updateChecking: "Checking for updates…",
   updateCurrent: "You are up to date.",
   updateDownloading: "Downloading v{{version}} · {{percent}}%",
@@ -131,7 +141,7 @@ export const en = {
   pluginThoroughPending: "Uninstall in progress",
   pluginThoroughSelected: "Selected",
   pluginThoroughTrayStop:
-    "Freebo will ask the tray-managed Jellyfin server to stop gracefully and back up the selected plugins. Leave the tray application running so you can start Jellyfin from it afterward.",
+    "Lllllvlv will ask the tray-managed Jellyfin server to stop gracefully and back up the selected plugins. Leave the tray application running so you can start Jellyfin from it afterward.",
   pluginThoroughTrayStart:
     "The plugin program files are in the backup. Choose Start Jellyfin in the Jellyfin tray menu. Verification starts automatically once the server is running.",
   pluginThoroughIdentityUnverified:
@@ -162,7 +172,7 @@ export const en = {
   pluginThoroughStopping: "Stopping Jellyfin…",
   pluginThoroughMoving: "Moving the selected plugins to the backup…",
   pluginThoroughAutoStop:
-    "Freebo will ask Jellyfin to stop gracefully, move the selected versions and start the same Jellyfin instance again.",
+    "Lllllvlv will ask Jellyfin to stop gracefully, move the selected versions and start the same Jellyfin instance again.",
   pluginThoroughManualStop:
     "Stop Jellyfin gracefully. Lllllvlv will move the selected versions once the server has stopped. Start the same Jellyfin instance manually after the move.",
   pluginThoroughManualStart:

@@ -15,6 +15,7 @@ await build({
   outdir: "dist-electron",
   bundle: true,
   platform: "node",
+  loader: { ".ps1": "text" },
   format: "cjs",
   outExtension: { ".js": ".cjs" },
   external: ["electron", "electron-updater"],

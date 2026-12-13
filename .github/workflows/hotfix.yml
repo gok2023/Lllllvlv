@@ -6,6 +6,10 @@ on:
         description: 补丁更新说明
         required: true
         type: string
+      restore:
+        description: 仅故障修复时填写要恢复的同底版补丁，例如 P2
+        type: string
+        required: false
 permissions:
   contents: write
 concurrency:
@@ -33,6 +37,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+        if: inputs.restore == ''
       - name: Prepare the patch branch
         run: |
           if git show-ref --verify --quiet refs/remotes/origin/hotfix; then
@@ -44,7 +49,8 @@ jobs:
         env:
           HOTFIX_PRIVATE_KEY: ${{ secrets.HOTFIX_PRIVATE_KEY }}
           NOTES: ${{ inputs.notes }}
-        run: node scripts/hotfix.mjs "$RUNNER_TEMP/patches" "$NOTES"
+          RESTORE: ${{ inputs.restore }}
+        run: node scripts/hotfix.mjs "$RUNNER_TEMP/patches" "$NOTES" "$RESTORE"
       - name: Publish patch and manifest
         run: |
           cd "$RUNNER_TEMP/patches"

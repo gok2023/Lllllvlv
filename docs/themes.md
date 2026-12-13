@@ -1,6 +1,6 @@
 # 视觉主题
 
-Freebo 自有界面的视觉主题由 `settings.visualTheme` 保存，独立于 `settings.theme` 的系统／浅色／深色选择。默认 `original` 保留 [界面设计](design.md) 的 Original 规范；`slate` 是展示主题机制的简易示例；`elysium` 使用五张本地画作。未知主题 ID 在读取设置时只回退为 `original`，其余设置继续保留。
+Lllllvlv 自有界面的视觉主题由 `settings.visualTheme` 保存，独立于 `settings.theme` 的系统／浅色／深色选择。默认 `original` 保留 [界面设计](design.md) 的 Original 规范；`slate` 是展示主题机制的简易示例；`elysium` 使用五张本地画作。未知主题 ID 在读取设置时只回退为 `original`，其余设置继续保留。
 
 ## 实现边界
 

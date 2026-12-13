@@ -19,7 +19,7 @@ import {
   net,
   type IpcMainInvokeEvent,
 } from "electron";
-import { join, extname, basename } from "node:path";
+import { join, extname, basename, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { release } from "node:os";
 import {
@@ -85,6 +85,7 @@ import { diagnosticSnapshot, productLink } from "./core/diagnostics";
 import { applicationDirectories, openApplicationDirectory } from "./core/app-directories";
 import { AppLifecycle } from "./core/app-lifecycle";
 import { UpdateManager } from "./core/updates";
+import { upgradeIssue } from "./core/windows-upgrade";
 import { WatchStatisticsStore, watchLinkSafeErrors } from "./core/watch-statistics";
 import { WatchStatisticsPathLocator } from "./core/watch-statistics-path";
 import { JellyfinPluginManager } from "./core/jellyfin-plugins";
@@ -107,6 +108,9 @@ const {
   hotfix,
   autoUpdater,
 } = require(join(app.getAppPath(), "dist-electron/runtime.cjs")) as typeof import("./runtime");
+const patchHistory = hotfix?.revision
+  ? JSON.parse(readFileSync(join(__dirname, "../dist/patch-history.json"), "utf8"))
+  : [];
 const store = new SettingsStore(join(userDataPath, "settings.json"), (event) => {
   if (event.type === "reset") log(t("settingsReset"));
   else
@@ -701,7 +705,11 @@ function state(): AppState {
     platform: process.platform as Platform,
     version: hotfix?.revision ? `${app.getVersion()} · P${hotfix.revision}` : app.getVersion(),
     updates: updates?.state ?? { status: "idle" },
-    hotfix: hotfix && { revision: hotfix.revision, recovered: hotfix.recovered },
+    hotfix: hotfix && {
+      revision: hotfix.revision,
+      recovered: hotfix.recovered,
+      history: patchHistory,
+    },
     webStatus: activeView?.webStatus ?? "closed",
     webError: activeView?.webError,
     credentialsAvailable,
@@ -2379,8 +2387,24 @@ async function setupUpdates() {
     own(event);
     if (!lifecycle.isQuitting) return updates?.check();
   });
-  ipcMain.handle("app:install-update", (event) => {
+  ipcMain.handle("app:install-update", async (event) => {
     own(event);
+    const update = updates?.state;
+    if (lifecycle.isQuitting || update?.status !== "downloaded") return;
+    if (!update.patch && update.version && process.platform === "win32") {
+      const issue = await upgradeIssue(dirname(process.execPath), update.version).catch(
+        () => "upgradeCheckFailed" as const,
+      );
+      if (issue) {
+        await dialog.showMessageBox(window, {
+          type: "warning",
+          title: t("softwareUpdates"),
+          message: t(issue),
+          detail: dirname(process.execPath),
+        });
+        return;
+      }
+    }
     if (!lifecycle.isQuitting) return updates?.install(() => lifecycle.prepareToQuit());
   });
   ipcMain.handle("app:rollback-hotfix", async (event) => {

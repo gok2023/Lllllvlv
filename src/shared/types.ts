@@ -196,7 +196,11 @@ export interface AppState {
   platform: Platform;
   version: string;
   updates: UpdateState;
-  hotfix?: { revision: number; recovered: boolean };
+  hotfix?: {
+    revision: number;
+    recovered: boolean;
+    history: { revision: number; notes: string; restore?: string }[];
+  };
   webStatus: "closed" | "loading" | "ready" | "error";
   webError?: string;
   credentialsAvailable: boolean;

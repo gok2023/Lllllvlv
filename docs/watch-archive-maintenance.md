@@ -62,7 +62,7 @@ A 的无变化增量为 72、49 毫秒，均保持 1,832 字节、哈希和修�
 
 证据位于 Git 忽略目录 `.integration/watch-live-20261123/`。去敏的 `evidence.jsonl` 记录逐次请求状态、插件行及档案字节数／哈希／修改时间，`verified-comparison.json` 核对事件和游标，`head-vs-candidate.json` 记录基线比较，`electron-background.json` 记录后台采样，`locked-import.json` 记录文件锁验收。`conflict-all-fixed.png` 和 `conflict-boundary-fixed.png` 来自最终候选 Electron。`shutdown.json` 确认两个服务、测试浏览器及测试 Electron 已停止，四个测试端口均无监听。
 
-物理换机、异时区首次解析无偏移的新事件、真实大库和断电仍需独立验收。本次使用独立数据根和回环端口，生产 Jellyfin、插件历史、正式 Freebo 和 ETLP 保持原状。
+物理换机、异时区首次解析无偏移的新事件、真实大库和断电仍需独立验收。本次使用独立数据根和回环端口，生产 Jellyfin、插件历史、正式 Lllllvlv 和 ETLP 保持原状。
 
 ## 2026-11-23 正式安装版验收
 

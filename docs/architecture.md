@@ -1,6 +1,6 @@
-# Freebo 架构
+# Lllllvlv 架构
 
-Freebo 保留媒体服务器的网页浏览与登录体验，将视频播放交给本地播放器，并把观看进度同步回服务器。媒体接入支持 Emby、Jellyfin 和 Plex；服务器发现、媒体库管理和转码由服务器负责。通用 Web Service 可保存 HTTP(S) 地址并在应用内打开网页。
+Lllllvlv 保留媒体服务器的网页浏览与登录体验，将视频播放交给本地播放器，并把观看进度同步回服务器。媒体接入支持 Emby、Jellyfin 和 Plex；服务器发现、媒体库管理和转码由服务器负责。通用 Web Service 可保存 HTTP(S) 地址并在应用内打开网页。
 
 本文件说明当前架构与关键设计决策。开发、集成测试和发布步骤见 [开发流程](development.md)，视觉与交互规范见 [界面设计](design.md)。
 
@@ -22,7 +22,7 @@ flowchart LR
     Player -->|"本机资源 URL"| Proxy
 ```
 
-React 提供 Freebo 自身的界面，服务器网页由独立的 `WebContentsView` 承载，保留服务器原有功能。播放控制和服务器选择使用原生子窗口，避免被位于 React 页面上方的网页视图遮挡。
+React 提供 Lllllvlv 自身的界面，服务器网页由独立的 `WebContentsView` 承载，保留服务器原有功能。播放控制和服务器选择使用原生子窗口，避免被位于 React 页面上方的网页视图遮挡。
 
 主进程协调原生窗口、服务器会话和播放资源。自有界面与远端网页使用不同的预加载接口，各自只能调用所需能力。
 
@@ -82,7 +82,7 @@ Emby 与 Jellyfin 共用兼容的媒体解析底层，各自保留认证和网�
 
 播放管理器使用统一的播放意图、队列和媒体类型，不依赖服务器 DTO。播放器通信由适配器封装；Windows 的 PotPlayer、MPC 系列通过本地 C# 桥通信，并按播放进程隔离会话。新增服务器或播放器只扩展对应接口，共用播放生命周期。
 
-Linux 的 [Cine（GTK）](https://github.com/diegopvlk/Cine/blob/v1.8.6/src/main.py) 使用 URL 打开接口，不接受 mpv 命令行参数或 JSON IPC。Freebo 单独识别 `cine`，以 `--new-window` 和当前视频的本机代理 URL 启动；仅打开当前视频，不提供 Freebo 续播、连播、轨道选择或进度回传。交接后状态为 `external`，界面提示在 Cine 中操作，不显示不可用的控制或虚构的播放进度。Freebo 保持媒体代理可用；Cine 可能将请求交给已有实例，其进程不由 Freebo 终止。
+Linux 的 [Cine（GTK）](https://github.com/diegopvlk/Cine/blob/v1.8.6/src/main.py) 使用 URL 打开接口，不接受 mpv 命令行参数或 JSON IPC。Lllllvlv 单独识别 `cine`，以 `--new-window` 和当前视频的本机代理 URL 启动；仅打开当前视频，不提供 Lllllvlv 续播、连播、轨道选择或进度回传。交接后状态为 `external`，界面提示在 Cine 中操作，不显示不可用的控制或虚构的播放进度。Lllllvlv 保持媒体代理可用；Cine 可能将请求交给已有实例，其进程不由 Lllllvlv 终止。
 
 自定义播放器以独立配置保存名称、可执行文件、参数模板和可选的 `mpvIpc`；同一可执行文件可对应多个配置，重新扫描按配置 ID 保留。默认采用与 Cine 共用的 `external` 交接流程，不建立控制会话或回传观看记录。启用 mpv IPC 时进入现有 `PlayerSession`，自动注入每次会话的连接、续播与轨道等参数，通过实际状态驱动队列和回传；共享的参数校验阻止模板覆盖受控选项。自定义启动器退出后以 IPC 连接判定会话结束，连接失败保留错误，不降级为交接。模板替换后按参数数组直接启动程序，不经过 shell；macOS 应用包通过 `CFBundleExecutable` 定位实际可执行文件。添加／编辑由独立路由和表单草稿管理，保存结果归主进程设置存储。配置方法见 [自定义播放器](development.md#自定义播放器)。
 
@@ -156,7 +156,7 @@ flowchart TD
 
 Windows 内部底版 `dd33d78` 已由用户在安装版验收 `v1.2.5 P1`。本地隔离验证从 P1 直接加载预览 P4，仅请求清单和 P4，手动回退到 P1，切换底版版本号后不再加载旧补丁。预览编号不代表公开发布。已经下载并等待重启时，当前客户端不会再次查询更新，重启后才会检查更新的编号。启动回退以界面首次请求应用状态为界，此后发生的业务故障需要手动回退或发布修复。
 
-上述结果不覆盖 NSIS 安装程序、跨正式版数据保留或静默升级。这些项目的验收要求见 [Windows 正式升级](development.md#windows-正式升级)。
+在独立 Electron 源码预览中开启隔离用户目录的补丁加载，已验证签名 P2 的版本、P1 与 P2 更新记录和回退入口。Windows 应用内检查和 Setup 共用的检查脚本已在混用目录识别到内置用户数据，NSIS 验证包已编译。未执行实际安装、卸载、静默升级或跨正式版数据保留验收，要求见 [Windows 正式升级](development.md#windows-正式升级)。
 
 当前实机验收以 macOS 开发版与 IINA 为主，已验证三种服务器的基本网页接管、播放和进度回传，以及单实例、后台运行和配置恢复。Compose 集成检查验证 Provider 与媒体代理协议，不能替代 Electron 和本地播放器验收。
 

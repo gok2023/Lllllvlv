@@ -33,7 +33,7 @@ export class PlexClient implements PlaybackClient {
       Accept: "application/json",
       ...(this.auth.token ? { "X-Plex-Token": this.auth.token } : {}),
       "X-Plex-Client-Identifier": this.auth.clientId,
-      "X-Plex-Product": "Freebo",
+      "X-Plex-Product": "Lllllvlv",
       "X-Plex-Version": "1.0.0",
     };
   }

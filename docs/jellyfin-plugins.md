@@ -4,11 +4,11 @@
 
 Windows 当前内置插件包固定为同仓库 `plugin-archives` 分支的[不可变提交](https://github.com/gok2023/Lllllvlv/tree/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts) 中的[jellyfin-plugins-windows-20261122-hss-layouts.zip](https://github.com/gok2023/Lllllvlv/blob/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts/jellyfin-plugins-windows-20261122-hss-layouts.zip)，SHA-256 由 [bundle.json](../resources/jellyfin-plugins/bundle.json) 锁定。[SOURCE-MANIFEST.md](https://github.com/gok2023/Lllllvlv/blob/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts/SOURCE-MANIFEST.md) 与 [SHA256SUMS.txt](https://github.com/gok2023/Lllllvlv/blob/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts/SHA256SUMS.txt) 记录本次 HSS 12.4 栏目布局定制及归档摘要。原 [Media Bar 归档](https://github.com/gok2023/Lllllvlv/tree/f2a699e4b94f07304b8a0af61d5869adb48ee436/20261121-mediabar-timer) 与 [2026-11-21 基础档案](https://github.com/gok2023/Lllllvlv/tree/1e0421e656eead0f437efbe994ddd83b0bebf95b/20261121) 保留；历史 `v1.2.4` 构建不移动标签或重写原文件。下载脚本仅接受固定 HTTPS 主机，限制大小并核对 ZIP 和每个文件摘要。分支名称可移动，当前构建来源以新提交 ID 为准；插件归档不是应用 Release。
 
-目录现同时提供 Windows x64 的 Jellyfin 10.11.x 与 12.x 独立构建；当前清单和定制迁移入口见 [长期维护文档](jellyfin-maintenance.md)。以下原始盘点基于 Jellyfin 10.11.11。服务使用 `--datadir` 指向独立数据目录，盘点取其 `plugins` 下的 10 个 Active 插件。Freebo 内置目录收录 Fanart、File Transformation、Home Screen Sections、Media Bar、Playback Reporting、Plugin Pages 和 Scoped Import。锁定 GUID、插件版本、Jellyfin 目标 ABI、插件间依赖、发布文件清单和 SHA-256 见 [catalog.json](../resources/jellyfin-plugins/catalog.json)。
+目录现同时提供 Windows x64 的 Jellyfin 10.11.x 与 12.x 独立构建；当前清单和定制迁移入口见 [长期维护文档](jellyfin-maintenance.md)。以下原始盘点基于 Jellyfin 10.11.11。服务使用 `--datadir` 指向独立数据目录，盘点取其 `plugins` 下的 10 个 Active 插件。Lllllvlv 内置目录收录 Fanart、File Transformation、Home Screen Sections、Media Bar、Playback Reporting、Plugin Pages 和 Scoped Import。锁定 GUID、插件版本、Jellyfin 目标 ABI、插件间依赖、发布文件清单和 SHA-256 见 [catalog.json](../resources/jellyfin-plugins/catalog.json)。
 
 ## 来源与二进制对照
 
-将已安装的 DLL 和发布依赖文件与作者公开 ZIP 比对。公开 ZIP 经过 HTTPS 下载，先与作者清单的 MD5 核对，再计算 SHA-256。Freebo 目录中的独立文件哈希用于校验本地导入。来源见 [Jellyfin 插件清单](https://repo.jellyfin.org/files/plugin/manifest.json)和 [IAmParadox27 插件清单](https://www.iamparadox.dev/jellyfin/plugins/manifest.json)。
+将已安装的 DLL 和发布依赖文件与作者公开 ZIP 比对。公开 ZIP 经过 HTTPS 下载，先与作者清单的 MD5 核对，再计算 SHA-256。Lllllvlv 目录中的独立文件哈希用于校验本地导入。来源见 [Jellyfin 插件清单](https://repo.jellyfin.org/files/plugin/manifest.json)和 [IAmParadox27 插件清单](https://www.iamparadox.dev/jellyfin/plugins/manifest.json)。
 
 | 插件                                                                                                            | 本机版本／目标 ABI  | 对照结果                                                                                                                            | 插件依赖                          |
 | --------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
@@ -36,19 +36,19 @@ AniDB、Plugin Pages、Subtitle Extract 和 TheTVDB 仅保留来源记录。Home
 
 ## 插件卸载与重启
 
-本机 Windows 支持在插件管理中批量选择内置插件的具体版本。点「预览卸载」核对原目录和备份位置。Freebo 通过管理员会话、Jellyfin 实例 ID、端口监听进程和目录内 `meta.json` 的 GUID 与版本核对目标。仍被其他已知插件使用的依赖需要先处理。例如，保留 Plugin Pages 时，Freebo 会阻止彻底卸载 File Transformation。
+本机 Windows 支持在插件管理中批量选择内置插件的具体版本。点「预览卸载」核对原目录和备份位置。Lllllvlv 通过管理员会话、Jellyfin 实例 ID、端口监听进程和目录内 `meta.json` 的 GUID 与版本核对目标。仍被其他已知插件使用的依赖需要先处理。例如，保留 Plugin Pages 时，Lllllvlv 会阻止彻底卸载 File Transformation。
 
-点「确认卸载」后，Freebo 通过 Jellyfin 的关机接口正常关闭服务。待服务器进程和监听端口均退出后，Freebo 将选中的插件目录移入与 `plugins` 同级的 `freebo-plugin-backup-<标识>`。插件配置、数据库、媒体和其他插件保留。关机未完成时，以原方式正常停止实例，Freebo 检测到退出后自动继续。Windows 托盘的 Stop Jellyfin 和 Exit 在关不掉主窗口时会强制结束服务，应使用 Jellyfin 管理后台的关机操作。 [Jellyfin 关机接口](https://github.com/jellyfin/jellyfin/blob/v10.11.11/Jellyfin.Api/Controllers/SystemController.cs#L115-L129) · [托盘停止实现](https://github.com/jellyfin/jellyfin-server-windows/blob/v10.11.11-202606061137/Jellyfin.Windows.Tray/TrayApplicationContext.cs#L287-L321)
+点「确认卸载」后，Lllllvlv 通过 Jellyfin 的关机接口正常关闭服务。待服务器进程和监听端口均退出后，Lllllvlv 将选中的插件目录移入与 `plugins` 同级的 `freebo-plugin-backup-<标识>`。插件配置、数据库、媒体和其他插件保留。关机未完成时，以原方式正常停止实例，Lllllvlv 检测到退出后自动继续。Windows 托盘的 Stop Jellyfin 和 Exit 在关不掉主窗口时会强制结束服务，应使用 Jellyfin 管理后台的关机操作。 [Jellyfin 关机接口](https://github.com/jellyfin/jellyfin/blob/v10.11.11/Jellyfin.Api/Controllers/SystemController.cs#L115-L129) · [托盘停止实现](https://github.com/jellyfin/jellyfin-server-windows/blob/v10.11.11-202606061137/Jellyfin.Windows.Tray/TrayApplicationContext.cs#L287-L321)
 
-- 对能识别的 Windows 服务，Freebo 确认服务状态为 `Stopped`，移动完成后通过 Windows 服务控制管理器启动同一服务。自动启动失败时，可手动启动该服务。 [Windows 服务控制](https://learn.microsoft.com/en-us/windows/win32/services/controlling-a-service-using-sc)
-- 对能识别的 Jellyfin 官方托盘，Freebo 保持托盘运行。原托盘仍在同一用户会话、权限一致，且注册表中的程序和数据目录与原进程一致时，Freebo 按托盘原有的可执行文件和 `--datadir` 参数启动服务。条件不满足时，在现有托盘图标中选择「Start Jellyfin」。 [托盘配置与启动实现](https://github.com/jellyfin/jellyfin-server-windows/blob/v10.11.11-202606061137/Jellyfin.Windows.Tray/TrayApplicationContext.cs#L142-L150) · [托盘启动实现](https://github.com/jellyfin/jellyfin-server-windows/blob/v10.11.11-202606061137/Jellyfin.Windows.Tray/TrayApplicationContext.cs#L232-L252)
+- 对能识别的 Windows 服务，Lllllvlv 确认服务状态为 `Stopped`，移动完成后通过 Windows 服务控制管理器启动同一服务。自动启动失败时，可手动启动该服务。 [Windows 服务控制](https://learn.microsoft.com/en-us/windows/win32/services/controlling-a-service-using-sc)
+- 对能识别的 Jellyfin 官方托盘，Lllllvlv 保持托盘运行。原托盘仍在同一用户会话、权限一致，且注册表中的程序和数据目录与原进程一致时，Lllllvlv 按托盘原有的可执行文件和 `--datadir` 参数启动服务。条件不满足时，在现有托盘图标中选择「Start Jellyfin」。 [托盘配置与启动实现](https://github.com/jellyfin/jellyfin-server-windows/blob/v10.11.11-202606061137/Jellyfin.Windows.Tray/TrayApplicationContext.cs#L142-L150) · [托盘启动实现](https://github.com/jellyfin/jellyfin-server-windows/blob/v10.11.11-202606061137/Jellyfin.Windows.Tray/TrayApplicationContext.cs#L232-L252)
 - 其他启动方式在备份结束后按原方式启动同一实例。
 
-Freebo 自动等待服务重新连接，并重新核对 Jellyfin 实例 ID、监听进程、插件目录、备份和插件列表。所选版本均已移除后，界面显示完成与备份位置。若文件移动未完成，排除占用或权限问题后可在原流程重试。操作记录在重启 Freebo 后仍可读取，等待停启的操作会继续检查实例状态。
+Lllllvlv 自动等待服务重新连接，并重新核对 Jellyfin 实例 ID、监听进程、插件目录、备份和插件列表。所选版本均已移除后，界面显示完成与备份位置。若文件移动未完成，排除占用或权限问题后可在原流程重试。操作记录在重启 Lllllvlv 后仍可读取，等待停启的操作会继续检查实例状态。
 
 ### 验证范围
 
-此前在 Windows 源码版进行了只读验收。实际 Jellyfin 10.11.11 返回了六个内置插件条目，Freebo 自动定位到服务报告的数据目录。三套主题的浅色和深色模式均在 820 × 600 窗口内可滚动浏览，未出现横向溢出。插件面板默认折叠，展开状态能保存。安装、彻底卸载及 Jellyfin 停启留待手动验收。
+此前在 Windows 源码版进行了只读验收。实际 Jellyfin 10.11.11 返回了六个内置插件条目，Lllllvlv 自动定位到服务报告的数据目录。三套主题的浅色和深色模式均在 820 × 600 窗口内可滚动浏览，未出现横向溢出。插件面板默认折叠，展开状态能保存。安装、彻底卸载及 Jellyfin 停启留待手动验收。
 
 ## 本机离线包
 
@@ -73,7 +73,7 @@ try {
 
 ## 推荐配置
 
-本机安装时可取消默认勾选的「使用 Lllllvlv 推荐配置」。安装完成后，Freebo 校验对应版本的配置文件 SHA-256，再将新文件写入该 Jellyfin 实例的 `plugins/configurations`。同名文件已存在时保留现有文件，卸载后重新安装也遵循此规则。本机在线安装还需通过 Jellyfin 或监听进程核实目录，并在磁盘上确认对应插件版本；远程安装沿用 Jellyfin 的设置流程。写入需要目标文件系统支持硬链接。配置写入失败时，Freebo 会显示提示，插件仍可在 Jellyfin 重启后加载。
+本机安装时可取消默认勾选的「使用 Lllllvlv 推荐配置」。安装完成后，Lllllvlv 校验对应版本的配置文件 SHA-256，再将新文件写入该 Jellyfin 实例的 `plugins/configurations`。同名文件已存在时保留现有文件，卸载后重新安装也遵循此规则。本机在线安装还需通过 Jellyfin 或监听进程核实目录，并在磁盘上确认对应插件版本；远程安装沿用 Jellyfin 的设置流程。写入需要目标文件系统支持硬链接。配置写入失败时，Lllllvlv 会显示提示，插件仍可在 Jellyfin 重启后加载。
 
 | 插件                         | 推荐配置                                                                                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -76,9 +76,18 @@ export const zh = {
   patchDownloaded: "补丁 v{{version}} 已就绪 · {{size}} KB，下次启动时生效。",
   patchRecovered: "补丁未能正常启动，已回退到可用版本。",
   patchRollback: "回退补丁并重启",
+  patchHistory: "本版本更新记录",
+  patchRestored: "恢复至 {{version}} 的功能",
   patchRollbackDescription:
     "将停止当前播放，恢复上一可用版本，并跳过当前补丁。设置和观影记录将保留。",
   updateManual: "此版本请从发布页下载更新。",
+  upgradeProfile:
+    "已暂停升级。用户数据在安装目录内，请先在「设置 → 诊断」迁移数据目录，重启确认后再升级。请勿直接卸载旧版。",
+  upgradeOccupied:
+    "已暂停升级。安装目录内有其他文件或项目，请先将它们与程序分开存放，切勿直接卸载旧版。",
+  upgradeRegistration:
+    "已暂停升级。Windows 登记的安装位置、程序版本或卸载器与当前程序不符。请核对原安装，切勿手动删除目录。",
+  upgradeCheckFailed: "无法确认安装目录是否可安全更新。已暂停升级，当前程序将继续运行。",
   updateChecking: "正在检查更新…",
   updateCurrent: "已是最新版本。",
   updateDownloading: "正在下载 v{{version}} · {{percent}}%",
@@ -126,7 +135,7 @@ export const zh = {
   pluginThoroughPending: "卸载进行中",
   pluginThoroughSelected: "已选中",
   pluginThoroughTrayStop:
-    "Freebo 将请求托盘管理的 Jellyfin 正常停止，然后备份选中的插件。请保留 Jellyfin 托盘程序运行，备份完成后再从托盘启动服务。",
+    "Lllllvlv 将请求托盘管理的 Jellyfin 正常停止，然后备份选中的插件。请保留 Jellyfin 托盘程序运行，备份完成后再从托盘启动服务。",
   pluginThoroughTrayStart:
     "插件程序文件已移到备份位置。请在 Jellyfin 托盘菜单选择 Start Jellyfin，服务启动后将自动验证。",
   pluginThoroughIdentityUnverified: "无法确认选中的本机 Jellyfin 实例。请检查服务地址后重试。",
@@ -151,7 +160,7 @@ export const zh = {
   pluginThoroughStopping: "正在停止 Jellyfin…",
   pluginThoroughMoving: "正在将选中的插件移到备份位置…",
   pluginThoroughAutoStop:
-    "Freebo 将请求 Jellyfin 正常停止，移动选中的插件版本，再启动同一个 Jellyfin 实例。",
+    "Lllllvlv 将请求 Jellyfin 正常停止，移动选中的插件版本，再启动同一个 Jellyfin 实例。",
   pluginThoroughManualStop:
     "请正常停止 Jellyfin。Lllllvlv 检测到服务停止后会移动选中的插件，完成后请手动启动同一个 Jellyfin 实例。",
   pluginThoroughManualStart:

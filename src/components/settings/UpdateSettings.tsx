@@ -92,7 +92,33 @@ export function UpdateSettings({ state, run }: { state: AppState; run: RunAction
           </Button>
         )}
       </div>
-      {update.patch && <p className="mt-3 whitespace-pre-line text-sm">{update.patch.notes}</p>}
+      {update.patch && (
+        <p className="mt-3 whitespace-pre-line text-sm">
+          {update.patch.notes
+            .split(/\n\n(?=P\d+ · )/)
+            .filter((line) => {
+              const revision = /^P(\d+) · /.exec(line);
+              return !revision || Number(revision[1]) > (state.hotfix?.revision ?? 0);
+            })
+            .join("\n\n")}
+        </p>
+      )}
+      {!!state.hotfix?.history.length && (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer font-medium">{t("patchHistory")}</summary>
+          <ol className="mt-3 max-h-64 space-y-3 overflow-y-auto">
+            {state.hotfix.history.map((entry) => (
+              <li key={entry.revision} className="flex items-baseline gap-3">
+                <span className="shrink-0 font-semibold text-primary">P{entry.revision}</span>
+                <div className="whitespace-pre-line text-muted-foreground">
+                  {entry.restore && <p>{t("patchRestored", { version: entry.restore })}</p>}
+                  {entry.notes}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       {state.hotfix?.recovered && (
         <p className="mt-2 text-xs text-muted-foreground">{t("patchRecovered")}</p>
       )}

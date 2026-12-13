@@ -15,4 +15,4 @@
 | MPC-HC    | `public/integrations/players/mpc-hc.png`    | [MPC-HC 官方仓库应用图标](https://github.com/clsid2/mpc-hc/blob/develop/src/mpc-hc/res/icon.ico)，由 ICO 导出 PNG                        |
 | MPC-BE    | `public/integrations/players/mpc-be.png`    | [MPC-BE 官方仓库应用图标](https://github.com/Aleksoid1978/MPC-BE/blob/master/src/apps/mplayerc/res/icon.ico)，由 ICO 导出 PNG            |
 
-图标用于识别对应的第三方软件，其商标与图标权利属于原作者，不表示 Freebo 与这些项目有合作关系。
+图标用于识别对应的第三方软件，其商标与图标权利属于原作者，不表示 Lllllvlv 与这些项目有合作关系。

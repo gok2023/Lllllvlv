@@ -148,7 +148,7 @@ try {
     overflow: document.documentElement.scrollWidth > innerWidth,
     atma: document.fonts.check('600 16px "Freebo Atma"'),
   })`);
-  assert.equal(dark.title, "Freebo");
+  assert.equal(dark.title, "Lllllvlv");
   assert.equal(dark.bg, "#17231f");
   assert.equal(dark.primary, "#bde64d");
   assert(dark.images);
@@ -188,7 +188,7 @@ try {
         minimumCssViewport: [820, 600],
         errors: cdp.errors,
         captions:
-          "Actual Freebo app using its real preload/IPC and an isolated test profile. No server authentication or playback was attempted.",
+          "Actual Lllllvlv app using its real preload/IPC and an isolated test profile. No server authentication or playback was attempted.",
       },
       null,
       2,
