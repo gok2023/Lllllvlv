@@ -1213,14 +1213,24 @@ function setupIPC() {
           throw new Error("无法读取 Playback Reporting 数据库，请检查所选文件");
         }
         if (channel.startsWith("app:watch-identity") && error instanceof Error) {
-          const safe = ["尚无观影统计数据", "旧作品不存在", "身份预览已过期，请重新核对", "无法读取工单档案", "无法备份工单档案", "无法写入工单档案"];
+          const safe = [
+            "尚无观影统计数据",
+            "旧作品不存在",
+            "身份预览已过期，请重新核对",
+            "无法读取工单档案",
+            "无法备份工单档案",
+            "无法写入工单档案",
+          ];
           if (safe.includes(error.message)) throw new Error(error.message);
-          throw new Error("作品身份工单操作失败，请重新打开工单核对");
+          throw new Error("未能更新作品关联，请重新打开后再试");
         }
         if (channel.startsWith("app:watch-statistics") && error instanceof Error)
           throw new Error(
-            channel.includes("import") || channel.includes("export") || channel.includes("review") ||
-            (channel === "app:watch-statistics-link-media" && watchLinkSafeErrors.has(error.message))
+            channel.includes("import") ||
+              channel.includes("export") ||
+              channel.includes("review") ||
+              (channel === "app:watch-statistics-link-media" &&
+                watchLinkSafeErrors.has(error.message))
               ? error.message
               : [
                     "Jellyfin 请求失败",
@@ -1348,13 +1358,16 @@ function setupIPC() {
     await publishWatch(snapshot, userId);
     return snapshot;
   });
-  const watchIdentityDecisionSchema = z.object({
-    fromItemId: z.string().min(1),
-    toItemId: z.string().min(1).optional(),
-    action: z.enum(["link", "dismiss", "defer", "archive", "restore"]),
-    operationId: z.uuid().optional(),
-    confirmEpisodeMismatch: z.boolean().optional(),
-  }).strict();
+  const watchIdentityDecisionSchema = z
+    .object({
+      fromItemId: z.string().min(1),
+      toItemId: z.string().min(1).optional(),
+      action: z.enum(["link", "dismiss", "defer", "archive", "restore"]),
+      confirmedSame: z.literal(true).optional(),
+      operationId: z.uuid().optional(),
+      confirmEpisodeMismatch: z.boolean().optional(),
+    })
+    .strict();
   const watchIdentityScope = async () => {
     const server = watchServer();
     await watchIdentity().catch(() => {});
@@ -1367,7 +1380,10 @@ function setupIPC() {
     return watchStatistics.listWatchIdentityCases(server.id, userId);
   });
   handle("app:watch-identity-targets", async (input) => {
-    const { fromItemId, query } = z.object({ fromItemId: z.string().min(1), query: z.string().max(200) }).strict().parse(input);
+    const { fromItemId, query } = z
+      .object({ fromItemId: z.string().min(1), query: z.string().max(200) })
+      .strict()
+      .parse(input);
     const { server, userId } = await watchIdentityScope();
     return watchStatistics.searchWatchIdentityTargets(server.id, userId, fromItemId, query);
   });
@@ -1377,9 +1393,17 @@ function setupIPC() {
     return watchStatistics.previewWatchIdentityDecision(server.id, userId, decision);
   });
   handle("app:watch-identity-decide", async (input) => {
-    const parsed = z.object({ decision: watchIdentityDecisionSchema, previewToken: z.string().min(1) }).strict().parse(input);
+    const parsed = z
+      .object({ decision: watchIdentityDecisionSchema, previewToken: z.string().min(1) })
+      .strict()
+      .parse(input);
     const { server, userId } = await watchIdentityScope();
-    const snapshot = await watchStatistics.decideWatchIdentity(server.id, userId, parsed.decision, parsed.previewToken);
+    const snapshot = await watchStatistics.decideWatchIdentity(
+      server.id,
+      userId,
+      parsed.decision,
+      parsed.previewToken,
+    );
     await publishWatch(snapshot, userId);
     return snapshot;
   });

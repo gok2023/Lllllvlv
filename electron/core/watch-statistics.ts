@@ -173,17 +173,29 @@ const snapshotSchema = z.object({
   revokedConfirmationIds: z.array(z.string()).optional(),
   identityLinks: z.record(z.string(), z.string()).optional(),
   catalogItemIds: z.array(z.string()).optional(),
-  identityDecisions: z.array(z.object({
-    fromItemId: z.string(),
-    toItemId: z.string().optional(),
-    action: z.enum(["dismiss", "defer", "archive", "restore", "link"]),
-    evidenceKey: z.string(),
-    decidedAt: z.string(),
-    operationId: z.string().optional(),
-  })).optional(),
-  identityAutoLinks: z.array(z.object({
-    fromItemId: z.string(), toItemId: z.string(), evidenceKey: z.string(), linkedAt: z.string(),
-  })).optional(),
+  identityDecisions: z
+    .array(
+      z.object({
+        fromItemId: z.string(),
+        toItemId: z.string().optional(),
+        action: z.enum(["dismiss", "defer", "archive", "restore", "link"]),
+        confirmedSame: z.literal(true).optional(),
+        evidenceKey: z.string(),
+        decidedAt: z.string(),
+        operationId: z.string().optional(),
+      }),
+    )
+    .optional(),
+  identityAutoLinks: z
+    .array(
+      z.object({
+        fromItemId: z.string(),
+        toItemId: z.string(),
+        evidenceKey: z.string(),
+        linkedAt: z.string(),
+      }),
+    )
+    .optional(),
   identityConflicts: z
     .array(z.object({ fromItemId: z.string(), toItemId: z.string(), reason: z.string() }))
     .optional(),
@@ -651,27 +663,42 @@ export class WatchStatisticsStore {
       if (current.identityLinks?.[key] && current.identityLinks[key] !== value)
         conflicts.push(`identity:${key}`);
     const pair = (from: string, to?: string) => [from, to ?? ""].sort().join(":");
-    const latestDecisions = new Map<string, NonNullable<WatchStatisticsSnapshot["identityDecisions"]>[number]>();
+    const latestDecisions = new Map<
+      string,
+      NonNullable<WatchStatisticsSnapshot["identityDecisions"]>[number]
+    >();
     for (const decision of current.identityDecisions ?? [])
       latestDecisions.set(pair(decision.fromItemId, decision.toItemId), decision);
     for (const decision of incoming.identityDecisions ?? []) {
       const key = pair(decision.fromItemId, decision.toItemId);
       const latest = latestDecisions.get(key);
-      if (latest && latest.action !== decision.action)
+      if (
+        latest &&
+        (latest.action !== decision.action || latest.confirmedSame !== decision.confirmedSame)
+      )
         conflicts.push(`identity-decision:${key}`);
-      const sameOperation = decision.operationId && current.identityDecisions?.find(
-        (entry) => entry.operationId === decision.operationId,
-      );
-      if (sameOperation && (sameOperation.action !== decision.action ||
+      const sameOperation =
+        decision.operationId &&
+        current.identityDecisions?.find((entry) => entry.operationId === decision.operationId);
+      if (
+        sameOperation &&
+        (sameOperation.action !== decision.action ||
+          sameOperation.confirmedSame !== decision.confirmedSame ||
           sameOperation.fromItemId !== decision.fromItemId ||
-          sameOperation.toItemId !== decision.toItemId))
+          sameOperation.toItemId !== decision.toItemId)
+      )
         conflicts.push(`identity-operation:${decision.operationId}`);
-      if (decision.action === "link" && current.identityLinks?.[decision.fromItemId] &&
-          current.identityLinks[decision.fromItemId] !== decision.toItemId)
+      if (
+        decision.action === "link" &&
+        current.identityLinks?.[decision.fromItemId] &&
+        current.identityLinks[decision.fromItemId] !== decision.toItemId
+      )
         conflicts.push(`identity-link:${decision.fromItemId}`);
-      if (decision.action === "dismiss" &&
-          (current.identityLinks?.[decision.fromItemId] === decision.toItemId ||
-            (decision.toItemId && current.identityLinks?.[decision.toItemId] === decision.fromItemId)))
+      if (
+        (decision.action === "dismiss" || decision.confirmedSame) &&
+        (current.identityLinks?.[decision.fromItemId] === decision.toItemId ||
+          (decision.toItemId && current.identityLinks?.[decision.toItemId] === decision.fromItemId))
+      )
         conflicts.push(`identity-dismiss:${key}`);
     }
     for (const confirmation of incoming.confirmations ?? [])
@@ -750,11 +777,16 @@ export class WatchStatisticsStore {
       mapIdentityDecisionForImport(normalized, decision, mapId),
     );
     normalized.identityAutoLinks = snapshot.identityAutoLinks?.map((entry) => {
-      const fromItemId = mapId(entry.fromItemId), toItemId = mapId(entry.toItemId);
+      const fromItemId = mapId(entry.fromItemId),
+        toItemId = mapId(entry.toItemId);
       const from = normalized.media.find((item) => item.id === fromItemId);
       const to = normalized.media.find((item) => item.id === toItemId);
-      return { ...entry, fromItemId, toItemId,
-        evidenceKey: from && to ? identityEvidenceKey(normalized, from, to) : entry.evidenceKey };
+      return {
+        ...entry,
+        fromItemId,
+        toItemId,
+        evidenceKey: from && to ? identityEvidenceKey(normalized, from, to) : entry.evidenceKey,
+      };
     });
     if (mode === "merge" && current && crossServer) {
       const identityContext: WatchStatisticsSnapshot = {
@@ -764,8 +796,14 @@ export class WatchStatisticsStore {
         backfill: [...current.backfill, ...normalized.backfill],
         confirmations: [...(current.confirmations ?? []), ...(normalized.confirmations ?? [])],
         candidates: [...(current.candidates ?? []), ...(normalized.candidates ?? [])],
-        identityDecisions: [...(current.identityDecisions ?? []), ...(normalized.identityDecisions ?? [])],
-        identityConflicts: [...(current.identityConflicts ?? []), ...(normalized.identityConflicts ?? [])],
+        identityDecisions: [
+          ...(current.identityDecisions ?? []),
+          ...(normalized.identityDecisions ?? []),
+        ],
+        identityConflicts: [
+          ...(current.identityConflicts ?? []),
+          ...(normalized.identityConflicts ?? []),
+        ],
       };
       const links = new Map<string, string>();
       for (const old of normalized.media.filter((item) => item.type !== "Episode")) {
@@ -774,7 +812,8 @@ export class WatchStatisticsStore {
         const matches = current.media.filter(
           (candidate) =>
             candidate.sourceId === serverId &&
-            (current.catalogItemIds?.includes(candidate.id) ?? !candidate.id.startsWith("legacy:")) &&
+            (current.catalogItemIds?.includes(candidate.id) ??
+              !candidate.id.startsWith("legacy:")) &&
             candidate.type === old.type &&
             keys.some((key) => providerKeys(candidate).includes(key)) &&
             isSafeAutomaticLink(identityContext, old, candidate),
@@ -801,7 +840,8 @@ export class WatchStatisticsStore {
           (candidate) =>
             candidate.type === "Episode" &&
             candidate.sourceId === serverId &&
-            (current.catalogItemIds?.includes(candidate.id) ?? !candidate.id.startsWith("legacy:")) &&
+            (current.catalogItemIds?.includes(candidate.id) ??
+              !candidate.id.startsWith("legacy:")) &&
             candidate.seriesId === mappedSeries &&
             candidate.seasonNumber === old.seasonNumber &&
             candidate.episodeNumber === old.episodeNumber &&
@@ -843,11 +883,17 @@ export class WatchStatisticsStore {
       for (const [fromId, toId] of links) {
         const from = normalized.media.find((item) => item.id === fromId);
         const to = current.media.find((item) => item.id === toId);
-        if (from && to && !autoLinks.some((entry) =>
-          entry.fromItemId === fromId && entry.toItemId === toId))
-          autoLinks.push({ fromItemId: fromId, toItemId: toId,
+        if (
+          from &&
+          to &&
+          !autoLinks.some((entry) => entry.fromItemId === fromId && entry.toItemId === toId)
+        )
+          autoLinks.push({
+            fromItemId: fromId,
+            toItemId: toId,
             evidenceKey: identityEvidenceKey(identityContext, from, to),
-            linkedAt: new Date().toISOString() });
+            linkedAt: new Date().toISOString(),
+          });
       }
       normalized.identityAutoLinks = autoLinks;
       normalized.identityLinks = { ...normalized.identityLinks, ...Object.fromEntries(links) };
@@ -1004,7 +1050,12 @@ export class WatchStatisticsStore {
     });
     return snapshot ? buildWatchIdentityCases(snapshot) : [];
   }
-  async searchWatchIdentityTargets(serverId: string, userId: string, fromItemId: string, query: string) {
+  async searchWatchIdentityTargets(
+    serverId: string,
+    userId: string,
+    fromItemId: string,
+    query: string,
+  ) {
     await this.writes.get(this.path(serverId, userId))?.catch(() => {});
     const snapshot = await this.getView(serverId, userId).catch(() => {
       throw new Error("无法读取工单档案");
@@ -1012,7 +1063,11 @@ export class WatchStatisticsStore {
     if (!snapshot) throw new Error("尚无观影统计数据");
     return searchWatchIdentityTargets(snapshot, fromItemId, query);
   }
-  async previewWatchIdentityDecision(serverId: string, userId: string, input: WatchIdentityDecisionInput) {
+  async previewWatchIdentityDecision(
+    serverId: string,
+    userId: string,
+    input: WatchIdentityDecisionInput,
+  ) {
     await this.writes.get(this.path(serverId, userId))?.catch(() => {});
     const snapshot = await this.getView(serverId, userId).catch(() => {
       throw new Error("无法读取工单档案");
@@ -1022,7 +1077,8 @@ export class WatchStatisticsStore {
     return {
       ...preview,
       token: createHash("sha256")
-        .update(JSON.stringify([serverId, itemId(userId), snapshot, preview.token])).digest("hex"),
+        .update(JSON.stringify([serverId, itemId(userId), snapshot, preview.token]))
+        .digest("hex"),
     };
   }
   async decideWatchIdentity(
@@ -1033,33 +1089,40 @@ export class WatchStatisticsStore {
   ): Promise<WatchStatisticsSnapshot> {
     const path = this.path(serverId, userId);
     const previous = this.writes.get(path) ?? Promise.resolve();
-    const next = previous.catch(() => {}).then(async () => {
-      const latest = await this.getView(serverId, userId).catch(() => {
-        throw new Error("无法读取工单档案");
+    const next = previous
+      .catch(() => {})
+      .then(async () => {
+        const latest = await this.getView(serverId, userId).catch(() => {
+          throw new Error("无法读取工单档案");
+        });
+        if (!latest) throw new Error("尚无观影统计数据");
+        const repeated =
+          input.operationId &&
+          latest.identityDecisions?.find((decision) => decision.operationId === input.operationId);
+        if (repeated) {
+          if (
+            repeated.fromItemId !== input.fromItemId ||
+            repeated.toItemId !== input.toItemId ||
+            repeated.action !== input.action ||
+            repeated.confirmedSame !== input.confirmedSame
+          )
+            throw new Error("身份操作编号已用于其他决定");
+          return latest;
+        }
+        const preview = previewWatchIdentityDecision(latest, input);
+        const scopedToken = createHash("sha256")
+          .update(JSON.stringify([serverId, itemId(userId), latest, preview.token]))
+          .digest("hex");
+        if (scopedToken !== previewToken) throw new Error("身份预览已过期，请重新核对");
+        const updated = applyWatchIdentityDecision(latest, input, preview.token);
+        await this.dailyBackup(path, latest).catch(() => {
+          throw new Error("无法备份工单档案");
+        });
+        await this.atomicWrite(path, JSON.stringify(updated)).catch(() => {
+          throw new Error("无法写入工单档案");
+        });
+        return updated;
       });
-      if (!latest) throw new Error("尚无观影统计数据");
-      const repeated = input.operationId && latest.identityDecisions?.find(
-        (decision) => decision.operationId === input.operationId,
-      );
-      if (repeated) {
-        if (repeated.fromItemId !== input.fromItemId ||
-            repeated.toItemId !== input.toItemId || repeated.action !== input.action)
-          throw new Error("身份操作编号已用于其他决定");
-        return latest;
-      }
-      const preview = previewWatchIdentityDecision(latest, input);
-      const scopedToken = createHash("sha256")
-        .update(JSON.stringify([serverId, itemId(userId), latest, preview.token])).digest("hex");
-      if (scopedToken !== previewToken) throw new Error("身份预览已过期，请重新核对");
-      const updated = applyWatchIdentityDecision(latest, input, preview.token);
-      await this.dailyBackup(path, latest).catch(() => {
-        throw new Error("无法备份工单档案");
-      });
-      await this.atomicWrite(path, JSON.stringify(updated)).catch(() => {
-        throw new Error("无法写入工单档案");
-      });
-      return updated;
-    });
     this.writes.set(path, next);
     try {
       return await next;
@@ -1070,14 +1133,20 @@ export class WatchStatisticsStore {
   async linkWatchMedia(serverId: string, userId: string, fromItemId: string, toItemId: string) {
     const snapshot = await this.getView(serverId, userId);
     if (!snapshot) throw new Error("尚无观影统计数据");
-    if (snapshot.identityLinks?.[fromItemId] === toItemId &&
-        !snapshot.records.some((entry) => entry.itemId === fromItemId) &&
-        !snapshot.backfill.some((entry) => entry.itemId === fromItemId) &&
-        !(snapshot.confirmations ?? []).some((entry) => entry.itemId === fromItemId) &&
-        !(snapshot.candidates ?? []).some((entry) => entry.itemId === fromItemId) &&
-        !snapshot.corrections?.items[fromItemId]) return snapshot;
+    if (
+      snapshot.identityLinks?.[fromItemId] === toItemId &&
+      !snapshot.records.some((entry) => entry.itemId === fromItemId) &&
+      !snapshot.backfill.some((entry) => entry.itemId === fromItemId) &&
+      !(snapshot.confirmations ?? []).some((entry) => entry.itemId === fromItemId) &&
+      !(snapshot.candidates ?? []).some((entry) => entry.itemId === fromItemId) &&
+      !snapshot.corrections?.items[fromItemId]
+    )
+      return snapshot;
     const input: WatchIdentityDecisionInput = {
-      action: "link", fromItemId, toItemId, confirmEpisodeMismatch: true,
+      action: "link",
+      fromItemId,
+      toItemId,
+      confirmEpisodeMismatch: true,
     };
     const preview = await this.previewWatchIdentityDecision(serverId, userId, input);
     if (!preview.allowed) {
@@ -1732,10 +1801,13 @@ export class WatchStatisticsStore {
             remap.delete(from);
           }
       for (const [from, to] of remap) {
-        const fromMedia = oldMedia.find((item) => item.id === from) ?? newMedia.find((item) => item.id === from);
-        const toMedia = newMedia.find((item) => item.id === to) ?? oldMedia.find((item) => item.id === to);
+        const fromMedia =
+          oldMedia.find((item) => item.id === from) ?? newMedia.find((item) => item.id === from);
+        const toMedia =
+          newMedia.find((item) => item.id === to) ?? oldMedia.find((item) => item.id === to);
         const seriesMatched = Boolean(
-          fromMedia?.seriesId && toMedia?.seriesId &&
+          fromMedia?.seriesId &&
+          toMedia?.seriesId &&
           (fromMedia.seriesId === toMedia.seriesId ||
             remap.get(fromMedia.seriesId) === toMedia.seriesId ||
             remap.get(toMedia.seriesId) === fromMedia.seriesId),
@@ -1762,20 +1834,32 @@ export class WatchStatisticsStore {
           remap.delete(from);
           continue;
         }
-        const prospective: WatchStatisticsSnapshot | undefined = previous ? {
-          ...previous,
-          media: [...oldMedia, ...newMedia],
-          catalogItemIds: catalogScan
-            ? [...newMediaIds]
-            : [...new Set([...(previous.catalogItemIds ?? []), ...newMediaIds])],
-        } : undefined;
-        if (!prospective || !fromMedia || !toMedia ||
-            !isSafeAutomaticLink(prospective, fromMedia, toMedia, seriesMatched)) {
-          if (previous && (historicalIds.has(from) || historicalIds.has(to)) &&
-              !(previous.identityDecisions ?? []).some((decision) =>
-                decision.action === "dismiss" && decision.toItemId &&
+        const prospective: WatchStatisticsSnapshot | undefined = previous
+          ? {
+              ...previous,
+              media: [...oldMedia, ...newMedia],
+              catalogItemIds: catalogScan
+                ? [...newMediaIds]
+                : [...new Set([...(previous.catalogItemIds ?? []), ...newMediaIds])],
+            }
+          : undefined;
+        if (
+          !prospective ||
+          !fromMedia ||
+          !toMedia ||
+          !isSafeAutomaticLink(prospective, fromMedia, toMedia, seriesMatched)
+        ) {
+          if (
+            previous &&
+            (historicalIds.has(from) || historicalIds.has(to)) &&
+            !(previous.identityDecisions ?? []).some(
+              (decision) =>
+                decision.action === "dismiss" &&
+                decision.toItemId &&
                 [decision.fromItemId, decision.toItemId].sort().join(":") ===
-                  [from, to].sort().join(":")))
+                  [from, to].sort().join(":"),
+            )
+          )
             conflict(from, to, "自动关联未通过身份或观影资产核对");
           remap.delete(from);
         }
@@ -1959,19 +2043,30 @@ export class WatchStatisticsStore {
     // The archive itself is scoped by server and user; never infer aliases from titles.
     const identityLinks = { ...(previous?.identityLinks ?? {}) };
     const identityAutoLinks = [...(previous?.identityAutoLinks ?? [])];
-    const autoEvidenceSnapshot: WatchStatisticsSnapshot | undefined = previous ? {
-      ...previous,
-      media: [...oldMedia, ...newMedia],
-      identityConflicts,
-    } : undefined;
+    const autoEvidenceSnapshot: WatchStatisticsSnapshot | undefined = previous
+      ? {
+          ...previous,
+          media: [...oldMedia, ...newMedia],
+          identityConflicts,
+        }
+      : undefined;
     for (const [from, to] of remap) {
-      const source = oldMedia.find((item) => item.id === from) ?? newMedia.find((item) => item.id === from);
-      const target = newMedia.find((item) => item.id === to) ?? oldMedia.find((item) => item.id === to);
-      if (autoEvidenceSnapshot && source && target &&
-          !identityAutoLinks.some((entry) => entry.fromItemId === from && entry.toItemId === to))
-        identityAutoLinks.push({ fromItemId: from, toItemId: to,
+      const source =
+        oldMedia.find((item) => item.id === from) ?? newMedia.find((item) => item.id === from);
+      const target =
+        newMedia.find((item) => item.id === to) ?? oldMedia.find((item) => item.id === to);
+      if (
+        autoEvidenceSnapshot &&
+        source &&
+        target &&
+        !identityAutoLinks.some((entry) => entry.fromItemId === from && entry.toItemId === to)
+      )
+        identityAutoLinks.push({
+          fromItemId: from,
+          toItemId: to,
           evidenceKey: identityEvidenceKey(autoEvidenceSnapshot, source, target),
-          linkedAt: new Date().toISOString() });
+          linkedAt: new Date().toISOString(),
+        });
       if (identityLinks[to]) delete identityLinks[to];
       for (const [alias, target] of Object.entries(identityLinks))
         if (target === from) identityLinks[alias] = to;
@@ -2168,6 +2263,8 @@ export class WatchStatisticsStore {
     const baselineNow = new Date().toISOString();
     for (const item of resolvedMedia) {
       if (item.type !== "Movie" && item.type !== "Episode") continue;
+      // A retained alias can still be marked Played in Jellyfin after a manual link.
+      if (resolveItemId(item.id) !== item.id) continue;
       if (confirmations.some((entry) => entry.itemId === item.id)) continue;
       if (!item.played) continue;
       // The old transition path alone created an empty pending first candidate.

@@ -625,6 +625,8 @@
       }
       .hour-bar {
         width: 100%;
+        height: 100%;
+        transform-origin: bottom;
         background: var(--chart);
         min-height: 2px;
         border-radius: 2px 2px 0 0;
@@ -673,6 +675,7 @@
       .weekday-cell .mini i {
         display: block;
         height: 100%;
+        transform-origin: left;
         background: var(--chart);
       }
       .bar-list {
@@ -708,6 +711,7 @@
       .bar-fill {
         background: var(--accent);
         height: 100%;
+        transform-origin: left;
         border-radius: 10px;
       }
       .link-row {
@@ -1368,7 +1372,7 @@
           <button class="soft-btn" id="refreshBtn" type="button">重新同步</button
           ><button class="soft-btn" id="exportBtn" type="button">导出数据</button
           ><button class="soft-btn" id="importBtn" type="button">导入数据</button
-          ><button class="soft-btn" id="linkMediaBtn" type="button">关联旧作品</button
+          ><button class="soft-btn" id="linkMediaBtn" type="button">作品关联</button
           ><button class="soft-btn" id="printBtn">打印页面</button>
         </div>
       </header>
@@ -1380,7 +1384,7 @@
         <button class="soft-btn" id="pathChooseBtn" type="button">浏览数据库</button>
       </div>
 
-      <section class="section" style="margin-top: 26px">
+      <section class="section" data-section="overview" style="margin-top: 26px">
         <div class="section-header">
           <div class="section-title">
             <span class="section-index">01</span>
@@ -1393,19 +1397,25 @@
             <div class="kpi-label">累计观影时长</div>
             <div class="kpi-value" id="totalHours">—</div>
             <div class="kpi-foot" id="timeFoot">实际播放与历史补录分别统计</div>
-            <button class="kpi-conflict" data-stat="time" type="button" hidden>暂定 · 作品身份待核对，查看冲突</button>
+            <button class="kpi-conflict" data-stat="time" type="button" hidden>
+              有作品待确认，查看关联
+            </button>
           </div>
           <div class="panel kpi">
             <div class="kpi-label">累计观看电影</div>
             <div class="kpi-value" id="moviesCount">—</div>
             <div class="kpi-foot">已确认部次 · 点击查看不同电影与刷次</div>
-            <button class="kpi-conflict" data-stat="Movie" type="button" hidden>暂定 · 作品身份待核对，查看冲突</button>
+            <button class="kpi-conflict" data-stat="Movie" type="button" hidden>
+              有电影待确认，查看关联
+            </button>
           </div>
           <div class="panel kpi">
             <div class="kpi-label">累计观看剧集</div>
             <div class="kpi-value" id="episodesCount">—</div>
             <div class="kpi-foot">已确认集次 · 点击查看不同单集与刷次</div>
-            <button class="kpi-conflict" data-stat="Episode" type="button" hidden>暂定 · 作品身份待核对，查看冲突</button>
+            <button class="kpi-conflict" data-stat="Episode" type="button" hidden>
+              有单集待确认，查看关联
+            </button>
           </div>
           <div class="panel kpi">
             <div class="kpi-label">观影天数</div>
@@ -1471,7 +1481,7 @@
         <div class="hint" id="backfillHint" role="status"></div>
       </section>
 
-      <section class="section">
+      <section class="section" data-section="calendar">
         <div class="section-header">
           <div class="section-title">
             <span class="section-index">02</span>
@@ -1507,7 +1517,7 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" data-section="habits">
         <div class="section-header">
           <div class="section-title">
             <span class="section-index">03</span>
@@ -1543,7 +1553,7 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" data-section="library">
         <div class="section-header">
           <div class="section-title">
             <span class="section-index">04</span>
@@ -1591,7 +1601,7 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" data-section="distribution">
         <div class="section-header">
           <div class="section-title">
             <span class="section-index">05</span>
@@ -1680,7 +1690,7 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" data-section="records">
         <div class="section-header">
           <div class="section-title">
             <span class="section-index">06</span>
@@ -1764,59 +1774,104 @@
         ><button class="soft-btn" id="importConfirm" type="button">导入并替换</button>
       </div>
     </dialog>
-    <dialog id="linkMediaDialog" class="import-dialog library-dialog">
+    <dialog id="linkMediaDialog" class="import-dialog" aria-labelledby="identityHeading">
       <header class="identity-head">
-        <div><h3>作品身份工单</h3><p class="hint">逐项核对来源与证据；推荐仅供参考。</p></div>
-        <button class="soft-btn" id="linkCancel" type="button">关闭</button>
+        <h3 id="identityHeading">作品关联</h3>
+        <span id="identityCount" class="hint"></span>
+        <button class="soft-btn" id="linkCancel" type="button" aria-label="关闭作品关联">
+          关闭
+        </button>
       </header>
       <div class="identity-toolbar">
-        <input id="identitySearch" type="search" placeholder="搜索作品或 ID" aria-label="搜索工单" />
-        <div id="identityStatusPills" class="identity-status-pills" role="group" aria-label="筛选工单状态"></div>
-        <select id="identityStatus" aria-label="筛选工单状态" hidden>
-          <option value="active">待处理</option><option value="all">全部</option>
-          <option value="pending">待处理原项</option><option value="asset-conflict">人工核对</option>
+        <input
+          id="identitySearch"
+          type="search"
+          placeholder="搜索片名、剧名或编号"
+          aria-label="搜索作品"
+        />
+        <div
+          id="identityStatusPills"
+          class="identity-status-pills"
+          role="group"
+          aria-label="筛选作品"
+        ></div>
+        <select id="identityStatus" aria-label="更多筛选">
+          <option value="active" hidden>待确认</option>
+          <option value="all" hidden>全部</option>
+          <option value="later" hidden>稍后与归档</option>
+          <option value="done" hidden>已处理</option>
+          <option value="asset-conflict">记录有差异</option>
           <option value="deferred">稍后处理</option>
-          <option value="archived">已归档</option><option value="dismissed">非同作品</option>
-          <option value="linked-auto">自动完成</option><option value="linked-manual">人工完成</option>
-          <option value="linked-unknown">历史关联已完成</option>
+          <option value="archived">已归档</option>
+          <option value="dismissed">已区分</option>
+          <option value="confirmed">只确认作品</option>
+          <option value="linked-auto">自动关联</option>
+          <option value="linked-manual">手动关联</option>
+          <option value="linked-unknown">历史关联</option>
         </select>
       </div>
-      <p id="identityCount" class="hint"></p>
       <div class="identity-workspace">
-        <div id="identityList" class="identity-list" aria-label="身份工单列表"></div>
+        <div id="identityList" class="identity-list" aria-label="作品列表"></div>
         <section id="identityDetail" class="identity-detail" hidden>
           <div class="identity-detail-scroll">
             <h4 id="identityTitle"></h4>
-            <p id="identityReasons" class="hint identity-reasons"></p>
-            <p id="identityRecommendation" class="hint"></p>
+            <p id="identityReasons" class="identity-reasons"></p>
             <div class="identity-compare">
-              <div><strong>旧作品</strong><h5 id="identityFromName"></h5><p id="identityFromAssets" class="hint"></p></div>
-              <div><strong>当前目标</strong><h5 id="identityTargetName"></h5><p id="identityTargetAssets" class="hint"></p></div>
+              <div>
+                <strong>原来的作品</strong>
+                <h5 id="identityFromName"></h5>
+                <p id="identityFromMeta"></p>
+                <p id="identityFromAssets" class="hint"></p>
+              </div>
+              <div>
+                <strong>媒体库中的作品</strong>
+                <h5 id="identityTargetName"></h5>
+                <p id="identityTargetMeta"></p>
+                <p id="identityTargetAssets" class="hint"></p>
+              </div>
             </div>
-            <div id="identityRecommendations" class="identity-recommendations" aria-label="推荐目标"></div>
+            <p id="identityRecommendation" class="hint"></p>
+            <div
+              id="identityRecommendations"
+              class="identity-recommendations"
+              aria-label="其他匹配结果"
+            ></div>
             <div id="identityTargetSearchWrap" class="identity-target-search" hidden>
-              <input id="identityTargetSearch" type="search" placeholder="搜索当前作品或 ID" aria-label="搜索目标作品" />
-              <select id="identityTarget" aria-label="选择目标作品"></select>
+              <input
+                id="identityTargetSearch"
+                type="search"
+                placeholder="输入片名、剧名或编号"
+                maxlength="200"
+                aria-label="搜索媒体库"
+              />
+              <select id="identityTarget" aria-label="选择媒体库中的作品"></select>
             </div>
             <details id="identityMoreDetails" class="identity-more-details">
-              <summary>技术信息与处理历史</summary>
+              <summary>作品编号与操作记录</summary>
               <p id="identityFrom" class="hint"></p>
               <p id="identityTargetInfo" class="hint"></p>
-              <p id="identityAllReasons" class="hint"></p>
               <p id="identityHistory" class="hint"></p>
             </details>
-            <p id="identityImpact" class="hint identity-impact"></p>
           </div>
           <div class="identity-actions">
-            <div class="identity-action-options">
-              <button class="soft-btn" id="identityPreviewLink" type="button">预览关联</button>
-              <button class="soft-btn" id="identityPreviewDismiss" type="button">标记非同作品</button>
+            <div class="identity-action-options" id="identityChoices">
               <button class="soft-btn" id="identityPreviewDefer" type="button">稍后处理</button>
               <button class="soft-btn" id="identityPreviewArchive" type="button">归档</button>
-              <button class="soft-btn" id="identityPreviewRestore" type="button">恢复</button>
+              <button class="soft-btn" id="identityPreviewRestore" type="button">重新确认</button>
+              <button class="soft-btn" id="identityPreviewDismiss" type="button">不是同一部</button>
+              <button class="soft-btn" id="identityPreviewLink" type="button">是同一部</button>
             </div>
-            <label id="identityEpisodeReview" hidden><input id="identityEpisodeReviewCheck" type="checkbox" /> 我已核对 Jellyfin 中这两项确为同一单集；季集序号不同仍要关联</label>
-            <button class="soft-btn" id="identityCommit" type="button" disabled>确认此操作</button>
+            <p id="identityImpact" role="status"></p>
+            <label id="identityEpisodeReview" hidden
+              ><input id="identityEpisodeReviewCheck" type="checkbox" />
+              季集号不同，我已核对是同一集</label
+            >
+            <div class="identity-confirm">
+              <button class="soft-btn" id="identityBack" type="button" hidden>返回</button>
+              <button class="soft-btn" id="identityCommit" type="button" disabled hidden>
+                确认
+              </button>
+            </div>
           </div>
         </section>
       </div>

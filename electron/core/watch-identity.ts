@@ -19,6 +19,11 @@ export const providerKeys = (media: WatchMedia) =>
   Object.entries(media.providerIds ?? {})
     .filter(([key, value]) => /^(tmdb|imdb|tvdb)$/i.test(key) && value)
     .map(([key, value]) => `${media.type}:${key.toLowerCase()}:${value.toLowerCase()}`);
+// Ignore placeholder IDs in suggestions without changing the saved pair fingerprints.
+const candidateKeys = (media: WatchMedia) =>
+  providerKeys(media).filter((key) => !/:\s*(?:none|null)?\s*$/.test(key));
+const movieAndEpisode = (a: WatchMedia, b: WatchMedia) =>
+  (a.type === "Movie" && b.type === "Episode") || (a.type === "Episode" && b.type === "Movie");
 export const providerCompatible = (left: WatchMedia, right: WatchMedia) => {
   const ids = (media: WatchMedia) =>
     new Map(
@@ -33,7 +38,7 @@ export const providerCompatible = (left: WatchMedia, right: WatchMedia) => {
 export const canAutoLink = (from: WatchMedia, to: WatchMedia) =>
   from.type === to.type &&
   providerCompatible(from, to) &&
-  providerKeys(from).some((key) => providerKeys(to).includes(key)) &&
+  candidateKeys(from).some((key) => candidateKeys(to).includes(key)) &&
   (from.type !== "Episode" ||
     (from.seasonNumber != null &&
       from.episodeNumber != null &&
@@ -140,7 +145,9 @@ const blocked = (
   const returningToAlias =
     snapshot.identityLinks?.[to.id] === from.id &&
     !Object.values(assets.get(to.id) ?? {}).some(Boolean);
-  if (from.id === to.id || from.type !== to.type) reasons.push("作品类别或目标无效");
+  if (from.id === to.id) reasons.push("作品类别或目标无效");
+  else if (movieAndEpisode(from, to)) reasons.push("一边是电影，另一边是单集");
+  else if (from.type !== to.type) reasons.push("作品类别或目标无效");
   if (
     to.id.startsWith("legacy:") ||
     (to.sourceId && to.sourceId !== snapshot.serverId) ||
@@ -188,13 +195,24 @@ const blocked = (
     )
     .at(-1);
   if (latest?.action === "dismiss") reasons.push("这对作品已判定不是同一作品");
+  if (latest?.confirmedSame) reasons.push("已确认是同一作品，观看记录分开保留");
   return reasons;
 };
+// These differences prevent moving history, but do not invalidate the selected pair.
+const reviewable = new Set([
+  "一边是电影，另一边是单集",
+  "外部身份矛盾",
+  "单集季集序号矛盾",
+  "双方已有独立历史估算",
+  "双方已有独立首次观看确认",
+  "双方已有独立待处理证据",
+  "双方媒体库修正矛盾",
+]);
 const rank = (
   snapshot: WatchStatisticsSnapshot,
   from: WatchMedia,
   to: WatchMedia,
-  assets = identityAssets(snapshot, to.id),
+  assets = { records: 0, confirmations: 0, backfill: 0, candidates: 0, corrections: 0 },
   allAssets = assetIndex(snapshot),
   initial?: Set<string>,
 ): WatchIdentityTarget => {
@@ -203,7 +221,7 @@ const rank = (
   if (canAutoLink(from, to)) {
     score += 100;
     reasons.push("外部标识一致");
-  } else if (providerKeys(from).some((key) => providerKeys(to).includes(key))) {
+  } else if (candidateKeys(from).some((key) => candidateKeys(to).includes(key))) {
     score += 65;
     reasons.push("部分外部标识一致");
   }
@@ -256,21 +274,30 @@ export function searchWatchIdentityTargets(
   const from = snapshot.media.find((item) => item.id === fromItemId);
   if (!from) return [];
   const term = normalized(query);
+  if (query.trim() && !term) return [];
+  const fromKeys = candidateKeys(from);
   const catalog = snapshot.catalogItemIds && new Set(snapshot.catalogItemIds);
   return pool
     .filter(
       (to) =>
         to.id !== from.id &&
-        to.type === from.type &&
+        (to.type === from.type || (term && movieAndEpisode(from, to))) &&
         !to.id.startsWith("legacy:") &&
         (!to.sourceId || to.sourceId === snapshot.serverId) &&
         (!catalog || catalog.has(to.id)) &&
         (term
-          ? [to.id, to.name, String(to.year ?? ""), ...providerKeys(to)].some((value) =>
-              normalized(value).includes(term),
-            )
+          ? [
+              to.id,
+              to.name,
+              to.seriesName ?? "",
+              String(to.year ?? ""),
+              ...(to.type === "Episode" && to.seasonNumber != null && to.episodeNumber != null
+                ? [`${to.seriesName ?? ""} S${to.seasonNumber}E${to.episodeNumber}`]
+                : []),
+              ...candidateKeys(to),
+            ].some((value) => normalized(value).includes(term))
           : explicit.has(to.id) ||
-            providerKeys(from).some((key) => providerKeys(to).includes(key)) ||
+            fromKeys.some((key) => candidateKeys(to).includes(key)) ||
             (from.type === "Episode" &&
               from.seriesId === to.seriesId &&
               from.seriesId != null &&
@@ -278,9 +305,13 @@ export function searchWatchIdentityTargets(
               from.episodeNumber === to.episodeNumber) ||
             nameSimilarity(from.name, to.name) >= 0.8),
     )
-    .slice(0, 100)
     .map((to) => {
       const target = rank(snapshot, from, to, prebuiltAssets.get(to.id), prebuiltAssets, initial);
+      if (term) {
+        const title = normalized(to.name);
+        if (title === term) target.score += 100;
+        else if (title.includes(term)) target.score += 15;
+      }
       if (explicit.has(to.id)) {
         target.score += 200;
         target.reasons.unshift("已有身份冲突记录或关联");
@@ -309,7 +340,7 @@ export function buildWatchIdentityCases(snapshot: WatchStatisticsSnapshot): Watc
   const byNamePrefix = new Map<string, WatchMedia[]>();
   const byId = new Map(snapshot.media.map((item) => [item.id, item]));
   for (const item of snapshot.media) {
-    for (const key of providerKeys(item))
+    for (const key of candidateKeys(item))
       byProvider.set(key, [...(byProvider.get(key) ?? []), item]);
     const name = normalized(item.name);
     if (name.length >= 4)
@@ -383,8 +414,22 @@ export function buildWatchIdentityCases(snapshot: WatchStatisticsSnapshot): Watc
       if (!from) return [];
       const explicit = new Set(conflictTargets.get(id) ?? []);
       if (snapshot.identityLinks?.[id]) explicit.add(snapshot.identityLinks[id]);
+      const history = (snapshot.identityDecisions ?? []).filter(
+        (entry) =>
+          entry.fromItemId === id ||
+          (entry.toItemId === id && conflictTargets.get(id)?.has(entry.fromItemId)),
+      );
+      const last = history.at(-1);
+      const partner = last?.fromItemId === id ? last.toItemId : last?.fromItemId;
+      const lastTarget = partner ? byId.get(partner) : undefined;
+      const remembered =
+        lastTarget && last?.evidenceKey === pairKey(snapshot, from, lastTarget)
+          ? lastTarget
+          : undefined;
+      const confirmed = last?.confirmedSame ? remembered : undefined;
+      if (remembered) explicit.add(remembered.id);
       const candidateIds = new Set<string>();
-      for (const key of providerKeys(from))
+      for (const key of candidateKeys(from))
         for (const item of byProvider.get(key) ?? []) candidateIds.add(item.id);
       const name = normalized(from.name);
       if (name.length >= 4)
@@ -408,25 +453,27 @@ export function buildWatchIdentityCases(snapshot: WatchStatisticsSnapshot): Watc
         : pool
             .filter((item) => explicit.has(item.id))
             .map((item) => rank(snapshot, from, item, assets.get(item.id), assets, initial));
-      const target = targets.find(
+      const linked = snapshot.identityLinks?.[id];
+      const suggested = targets.find(
         (item) =>
           !item.blockedReasons.includes("这对作品已判定不是同一作品") &&
           (item.score >= 65 || explicit.has(item.media.id)),
       );
+      const chosen = linked
+        ? byId.get(linked)
+        : (confirmed ?? (last?.action === "dismiss" && !suggested ? remembered : undefined));
+      const target = chosen
+        ? (targets.find((item) => item.media.id === chosen.id) ??
+          rank(snapshot, from, chosen, assets.get(chosen.id), assets, initial))
+        : linked
+          ? undefined
+          : suggested;
       const evidenceKey = pairKey(snapshot, from, target?.media);
-      const history = (snapshot.identityDecisions ?? []).filter(
-        (entry) =>
-          entry.fromItemId === id ||
-          (entry.toItemId === id && conflictTargets.get(id)?.has(entry.fromItemId)),
-      );
-      const last = history.at(-1);
-      const lastTarget = last?.toItemId ? byId.get(last.toItemId) : undefined;
       const current =
         (!target || lastTarget?.id === target.media.id || !lastTarget) &&
         last?.evidenceKey === pairKey(snapshot, from, lastTarget || undefined)
           ? last
           : undefined;
-      const linked = snapshot.identityLinks?.[id];
       const reasons = (snapshot.identityConflicts ?? [])
         .filter(
           (entry) =>
@@ -443,15 +490,17 @@ export function buildWatchIdentityCases(snapshot: WatchStatisticsSnapshot): Watc
               )
             ? "linked-auto"
             : "linked-unknown"
-        : current?.action === "dismiss"
-          ? "dismissed"
-          : current?.action === "defer"
-            ? "deferred"
-            : current?.action === "archive"
-              ? "archived"
-              : target?.blockedReasons.length
-                ? "asset-conflict"
-                : "pending";
+        : confirmed
+          ? "confirmed"
+          : current?.action === "dismiss"
+            ? "dismissed"
+            : current?.action === "defer"
+              ? "deferred"
+              : current?.action === "archive" && !current.confirmedSame
+                ? "archived"
+                : target?.blockedReasons.length
+                  ? "asset-conflict"
+                  : "pending";
       if (!target && (status === "pending" || status === "asset-conflict"))
         reasons.push(
           targets.length ? "仅有名称等弱候选，请人工搜索并核对" : "没有推荐候选，请搜索当前作品",
@@ -492,29 +541,39 @@ export function previewWatchIdentityDecision(
     to &&
     snapshot.identityLinks?.[from.id] === to.id &&
     !Object.values(identityAssets(snapshot, from.id)).some(Boolean);
-  const reasons =
-    input.action === "link"
-      ? !to
-        ? ["请选择当前作品"]
-        : sameCommitted
-          ? []
-          : blocked(snapshot, from, to, undefined, undefined, input.confirmEpisodeMismatch === true)
-      : input.action === "dismiss" && !to
-        ? ["请选择要否定的候选作品"]
-        : input.action === "dismiss" && to?.id === from.id
-          ? ["同一 ItemId 不能判定为两部作品，请核对刮削身份或暂存"]
-          : [];
   const unconfirmed =
-    input.action === "link" && to && !sameCommitted ? blocked(snapshot, from, to) : [];
+    (input.action === "link" || input.confirmedSame) && to && !sameCommitted
+      ? blocked(snapshot, from, to)
+      : [];
+  const canConfirmSeparately =
+    !!to &&
+    unconfirmed.length > 0 &&
+    unconfirmed.every((reason) => reviewable.has(reason)) &&
+    !snapshot.identityLinks?.[from.id] &&
+    !snapshot.identityLinks?.[to.id];
+  let reasons: string[] = [];
+  if (input.confirmedSame) {
+    if (input.action !== "archive" || !canConfirmSeparately) reasons.push("请重新选择要确认的作品");
+  } else if (input.action === "link") {
+    if (!to) reasons.push("请选择当前作品");
+    else if (!sameCommitted)
+      reasons = input.confirmEpisodeMismatch
+        ? blocked(snapshot, from, to, undefined, undefined, true)
+        : unconfirmed;
+  } else if (input.action === "dismiss") {
+    if (!to) reasons.push("请选择要否定的候选作品");
+    else if (to.id === from.id)
+      reasons.push("同一 ItemId 不能判定为两部作品，请核对刮削身份或暂存");
+  }
   const canConfirmEpisodeMismatch =
     unconfirmed.length === 1 && unconfirmed[0] === "单集季集序号矛盾";
   const evidenceKey = pairKey(snapshot, from, to);
   const nextStep = reasons.some((reason) => /估算|确认|待处理|修正/.test(reason))
-    ? "请分别核对两边历史资产，保留原证据；有冲突时暂不合并。"
+    ? "可以只确认作品，观看记录分开保留。"
     : reasons.some((reason) => /外部身份|季集|类别/.test(reason))
-      ? "请先核对 Jellyfin 中的刮削标识、作品类别和季集号。"
+      ? "请核对 Jellyfin 里的片名和季集号。"
       : reasons.length
-        ? "请重新选择当前目录中的作品，或将此工单暂存。"
+        ? "请选择媒体库里的其他作品，或稍后处理。"
         : undefined;
   const { operationId: _operationId, ...decision } = input;
   return {
@@ -530,6 +589,7 @@ export function previewWatchIdentityDecision(
     reasons,
     nextStep,
     canConfirmEpisodeMismatch,
+    canConfirmSeparately,
     from,
     to,
     fromAssets: identityAssets(snapshot, from.id),

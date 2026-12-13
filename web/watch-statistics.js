@@ -66,10 +66,17 @@
           reject(new Error("请在应用内打开统计页面"));
           return;
         }
-        const timeout = setTimeout(() => {
-          pending.delete(id);
-          reject(new Error("统计接口响应超时"));
-        }, method === "refreshWatchStatistics" ? 30 * 60 * 1000 : 60000);
+        const timeout = setTimeout(
+          () => {
+            pending.delete(id);
+            reject(new Error("统计接口响应超时"));
+          },
+          method === "refreshWatchStatistics"
+            ? 30 * 60 * 1000
+            : method === "searchWatchIdentityTargets"
+              ? 10000
+              : 60000,
+        );
         pending.set(id, { resolve, reject, timeout });
         window.parent.postMessage({ channel: "watch-statistics", instance, id, method, args }, "*");
       });
@@ -386,25 +393,29 @@
   function animate(id, target, unit, decimals = 0) {
     const el = $(id),
       prior = motion.get(id);
+    if (prior?.target === target && prior.unit === unit) return;
     if (prior?.frame) cancelAnimationFrame(prior.frame);
     const from = prior?.value ?? 0,
-      item = { value: from, frame: 0 };
+      item = { value: from, frame: 0, target, unit };
     motion.set(id, item);
+    const number = document.createTextNode("");
+    const span = document.createElement("span");
+    span.textContent = unit;
+    el.replaceChildren(number, span);
     const paint = (n) => {
-      el.textContent = "";
-      el.append(document.createTextNode(decimals ? n.toFixed(decimals) : String(Math.round(n))));
-      const span = document.createElement("span");
-      span.textContent = unit;
-      el.append(span);
+      number.data = decimals ? n.toFixed(decimals) : String(Math.round(n));
     };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (reducedMotion.matches || from === target) {
       item.value = target;
       paint(target);
       return;
     }
+    paint(from);
     const started = performance.now();
     const step = (time) => {
-      const p = Math.min(1, (time - started) / 820);
+      const p = reducedMotion.matches
+        ? 1
+        : Math.max(0, Math.min(1, (time - started) / (prior ? 420 : 820)));
       item.value = from + (target - from) * (1 - (1 - p) ** 4);
       paint(item.value);
       if (p < 1) item.frame = requestAnimationFrame(step);
@@ -412,11 +423,198 @@
     };
     item.frame = requestAnimationFrame(step);
   }
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  // Keep the original contents mounted so filters, open details and paging survive folding.
+  for (const section of document.querySelectorAll("main > section[data-section]")) {
+    const header = section.querySelector(".section-header");
+    const title = header.querySelector("h2").textContent;
+    const content = document.createElement("div");
+    content.className = "section-body";
+    content.id = `stats-${section.dataset.section}`;
+    while (header.nextElementSibling) content.append(header.nextElementSibling);
+    section.append(content);
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "section-toggle screen-only";
+    toggle.setAttribute("aria-controls", content.id);
+    header.append(toggle);
+    const key = `watch-statistics.collapsed.${section.dataset.section}`;
+    function setCollapsed(collapsed) {
+      content.inert = collapsed;
+      toggle.textContent = collapsed ? "展开" : "收起";
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      toggle.setAttribute("aria-label", toggle.textContent + title);
+    }
+    let collapsed = false;
+    try {
+      collapsed = localStorage.getItem(key) === "1";
+    } catch {
+      // Storage can be unavailable in an embedded page.
+    }
+    setCollapsed(collapsed);
+    toggle.onclick = () => {
+      setCollapsed(!content.inert);
+      try {
+        if (content.inert) localStorage.setItem(key, "1");
+        else localStorage.removeItem(key);
+      } catch {
+        // The current view still works without persistent preferences.
+      }
+    };
+  }
+  const chartEase = "cubic-bezier(.2, 0, 0, 1)";
+  const chartLists = ".bar-list, .rank-list, .series-list, .table-wrap";
+  const chartValues = new WeakMap();
+
+  function setChartHours(label, seconds, percent, previous) {
+    const from = chartValues.get(previous);
+    const value = { seconds, percent };
+    chartValues.set(label, value);
+    const paint = () => {
+      const text =
+        hours(value.seconds) + (percent == null ? "" : ` · ${Math.round(value.percent)}%`);
+      if (label.textContent !== text) label.textContent = text;
+    };
+    if (!from || reducedMotion.matches || (from.seconds === seconds && from.percent === percent))
+      return paint();
+
+    // Each interruption starts from the displayed value, not the previous target.
+    const start = performance.now();
+    const step = (time) => {
+      if (!label.isConnected || chartValues.get(label) !== value) return;
+      const progress = reducedMotion.matches ? 1 : Math.max(0, Math.min(1, (time - start) / 360));
+      const remaining = (1 - progress) ** 3;
+      value.seconds = seconds + (from.seconds - seconds) * remaining;
+      if (percent != null) value.percent = percent + (from.percent - percent) * remaining;
+      paint();
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    step(start);
+  }
+
+  // Measure relative to the list so its own movement is not applied twice.
+  function measureList(list) {
+    const box = list.getBoundingClientRect();
+    const rows = new Map();
+    const children = list.querySelector("tbody")?.children ?? list.children;
+    for (const row of children) {
+      if (row.inert) continue;
+      const rect = row.getBoundingClientRect();
+      const key = row.dataset.statKey ?? row.dataset.activityKey;
+      const fill = row.querySelector(".bar-fill");
+      const label = row.querySelector(".bar-meta small, .rank-time");
+      rows.set(key, {
+        row,
+        fill,
+        label,
+        top: rect.top - box.top,
+        width: fill?.getBoundingClientRect().width,
+        visible: rect.bottom > -60 && rect.top < innerHeight + 60,
+      });
+    }
+    return { list, rows, height: box.height };
+  }
+  function moveList(before, after) {
+    const { list, rows, height } = after;
+    const timing = { duration: 320, easing: chartEase };
+    if (Math.abs(before.height - height) > 1) {
+      list.animate(
+        [
+          { height: before.height + "px", overflowY: "clip" },
+          { height: height + "px", overflowY: "clip" },
+        ],
+        timing,
+      );
+    }
+    let index = 0;
+    for (const [key, next] of rows) {
+      const old = before.rows.get(key);
+      if (!next.visible && !old?.visible) continue;
+      const { row, fill, label } = next;
+      const delay = Math.min(index++, 5) * 12;
+      if (!old) {
+        row.animate(
+          [
+            { opacity: 0, transform: "translateY(8px)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 215, delay: delay + 45, easing: chartEase, fill: "backwards" },
+        );
+      } else {
+        const dy = old.top - next.top;
+        if (Math.abs(dy) > 1)
+          row.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], timing);
+        if (label && old.label?.textContent !== label.textContent) {
+          if (fill) {
+            const { seconds, percent } = chartValues.get(label);
+            setChartHours(label, seconds, percent, old.label);
+          } else {
+            label.animate(
+              [
+                { opacity: 0, transform: "translateY(4px)" },
+                { opacity: 1, transform: "none" },
+              ],
+              timing,
+            );
+          }
+        }
+        if (old.row.classList.contains("is-picked") !== row.classList.contains("is-picked")) {
+          row.animate(
+            [
+              {
+                backgroundColor: old.row.classList.contains("is-picked")
+                  ? "var(--selected)"
+                  : "transparent",
+              },
+              {},
+            ],
+            { duration: 240, easing: chartEase },
+          );
+        }
+      }
+      if (fill && next.width && Math.abs((old?.width ?? 0) - next.width) > 0.5) {
+        const scale = (old?.width ?? 0) / next.width;
+        fill.animate([{ transform: `scaleX(${scale})` }, { transform: "scaleX(1)" }], {
+          ...timing,
+          delay,
+          fill: "backwards",
+        });
+      }
+    }
+    // Detached rows fade out in their former slots, outside the new layout and tab order.
+    if (list.classList.contains("table-wrap")) return;
+    for (const [key, { row, top, visible }] of before.rows) {
+      if (!visible || rows.has(key)) continue;
+      row.inert = true;
+      row.style.top = top + "px";
+      list.append(row);
+      const exit = row.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-5px)" }], {
+        duration: 130,
+        easing: "ease-out",
+        fill: "forwards",
+      });
+      exit.onfinish = exit.oncancel = () => row.remove();
+    }
+  }
+  function transitionStats(redraw = render, selector = chartLists) {
+    if (reducedMotion.matches || document.hidden || !state.snapshot) return redraw();
+    const lists = [...document.querySelectorAll(selector)].filter(
+      (list) => !list.closest(".section-body[inert]"),
+    );
+    const before = lists.map(measureList);
+    for (const list of lists) {
+      for (const animation of list.getAnimations()) animation.cancel();
+    }
+    redraw();
+    const after = lists.map(measureList);
+    after.forEach((entry, i) => moveList(before[i], entry));
+  }
   function setFocus(type, value, label) {
     if (state.focus?.type === type && state.focus.value === value) state.focus = null;
     else state.focus = { type, value, label };
     state.activityPage = 1;
-    render();
+    transitionStats();
   }
   function bar(parent, entries, total, onClick) {
     const el = $(parent);
@@ -426,13 +624,20 @@
       return;
     }
     const max = entries[0][1];
+    const dimension = parent.replace("Chart", "");
     for (const [name, value] of entries) {
       const row = document.createElement("div");
       row.className = "link-row bar-row";
+      row.dataset.statKey = name;
       row.tabIndex = 0;
       row.role = "button";
-      if (state.focus?.value === name) row.classList.add("is-picked");
-      row.innerHTML = `<div class="bar-meta"><strong>${esc(name)}</strong><small>${hours(value)} · ${share(value, total)}%</small></div><div class="bar-track"><div class="bar-fill" style="width:${(value / max) * 100}%"></div></div>`;
+      if (
+        state.focus?.type === dimension &&
+        (dimension === "decade" ? state.focus.label : state.focus.value) === name
+      )
+        row.classList.add("is-picked");
+      row.innerHTML = `<div class="bar-meta"><strong>${esc(name)}</strong><small></small></div><div class="bar-track"><div class="bar-fill" style="width:${(value / max) * 100}%"></div></div>`;
+      setChartHours(row.querySelector("small"), value, share(value, total));
       row.onclick = () => onClick(name);
       row.onkeydown = (e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -1138,6 +1343,24 @@
       all: "统计时间：全部记录",
     }[state.period];
   }
+  function updateDay(cell, seconds, animateChange) {
+    const h = seconds / 3600;
+    const level = h >= 4.5 ? 4 : h >= 3 ? 3 : h >= 1.5 ? 2 : h > 0 ? 1 : 0;
+    const old = cell.dataset.level;
+    if (old !== String(level)) {
+      cell.dataset.level = String(level);
+      cell.className = "cal-day active" + (level ? " level" + level : "");
+      if (animateChange && old != null) {
+        const color = old === "4" ? "var(--accent)" : `var(--heat-${old})`;
+        cell.animate([{ backgroundColor: color }, {}], { duration: 280, easing: chartEase });
+      }
+    }
+    const title = `${cell.dataset.day}：${duration(seconds)}`;
+    if (cell.title !== title) {
+      cell.title = title;
+      cell.setAttribute("aria-label", title);
+    }
+  }
   function renderCalendar(parts) {
     const [rangeStart] = bounds();
     const years = new Set([now().getFullYear()]);
@@ -1168,6 +1391,20 @@
     const year = state.calendarYear,
       grid = $("calendarGrid"),
       months = $("monthNames");
+    $("calendarFoot").textContent =
+      `${year} 年有 ${[...parts.daily.keys()].filter((k) => k.startsWith(year + "-")).length} 个观影日；跨午夜按记录起点与播放时长估算分配。`;
+    if (grid.dataset.year === String(year)) {
+      const bounds = grid.getBoundingClientRect();
+      const visible =
+        bounds.top < innerHeight &&
+        bounds.bottom > 0 &&
+        !reducedMotion.matches &&
+        !grid.closest(".section-body[inert]");
+      for (const cell of grid.querySelectorAll("[data-day]"))
+        updateDay(cell, parts.daily.get(cell.dataset.day) || 0, visible);
+      return;
+    }
+    grid.dataset.year = String(year);
     grid.replaceChildren();
     months.replaceChildren();
     const first = new Date(year, 0, 1),
@@ -1198,43 +1435,47 @@
             label.textContent = `${date.getMonth() + 1} 月`;
             previous = date.getMonth();
           }
-          const sec = parts.daily.get(dayKey(date)) || 0,
-            h = sec / 3600,
-            level = h >= 4.5 ? 4 : h >= 3 ? 3 : h >= 1.5 ? 2 : h > 0 ? 1 : 0;
-          if (level) cell.classList.add(`level${level}`);
-          cell.classList.add("active");
-          cell.title = `${dayKey(date)}：${duration(sec)}`;
-          cell.setAttribute("aria-label", cell.title);
-          cell.onclick = () => setFocus("day", dayKey(date), dayKey(date));
+          const day = dayKey(date);
+          cell.dataset.day = day;
+          updateDay(cell, parts.daily.get(day) || 0, false);
+          cell.onclick = () => setFocus("day", day, day);
         }
         week.append(cell);
       }
       months.append(label);
       grid.append(week);
     }
-    $("calendarFoot").textContent =
-      `${year} 年有 ${[...parts.daily.keys()].filter((k) => k.startsWith(year + "-")).length} 个观影日；跨午夜按记录起点与播放时长估算分配。`;
   }
   function renderHabits(parts) {
     const max = Math.max(1, ...parts.hourly),
       peak = parts.hourly.indexOf(Math.max(...parts.hourly));
     $("peakHour").textContent = `最多：${peak} 时—${(peak + 1) % 24} 时`;
-    $("hourChart").innerHTML = parts.hourly
-      .map(
-        (n, i) =>
-          `<div class="hour-bar-wrap" title="${i} 时：${duration(n)}"><div class="hour-bar" style="height:${Math.max(2, (n / max) * 100)}%"></div></div>`,
-      )
-      .join("");
+    const chart = $("hourChart");
+    if (!chart.childElementCount)
+      chart.innerHTML = '<div class="hour-bar-wrap"><div class="hour-bar"></div></div>'.repeat(24);
+    parts.hourly.forEach((seconds, i) => {
+      const column = chart.children[i];
+      column.title = `${i} 时：${duration(seconds)}`;
+      column.firstElementChild.style.transform = `scaleY(${Math.max(0.02, seconds / max)})`;
+    });
     const wd = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
       top = Math.max(1, ...parts.weekday);
     $("weekendShare").textContent =
       `周末占 ${share(parts.weekday[5] + parts.weekday[6], parts.total)}%`;
-    $("weekdayChart").innerHTML = parts.weekday
-      .map(
-        (n, i) =>
-          `<div class="weekday-cell"><span>${wd[i]}</span><b>${hours(n)}</b><div class="mini"><i style="width:${(n / top) * 100}%"></i></div></div>`,
-      )
-      .join("");
+    const weekdays = $("weekdayChart");
+    if (!weekdays.childElementCount)
+      weekdays.innerHTML = wd
+        .map(
+          (day) =>
+            `<div class="weekday-cell"><span>${day}</span><b></b><div class="mini"><i></i></div></div>`,
+        )
+        .join("");
+    parts.weekday.forEach((seconds, i) => {
+      const cell = weekdays.children[i];
+      const label = cell.querySelector("b");
+      setChartHours(label, seconds, undefined, label);
+      cell.querySelector("i").style.transform = `scaleX(${seconds / top})`;
+    });
   }
   function renderSeries() {
     const all = state.snapshot?.media || [],
@@ -1297,6 +1538,10 @@
     for (const s of visible) {
       const row = document.createElement("div");
       row.className = "series-row";
+      row.dataset.statKey = s.id;
+      const picked = state.focus?.type === "series" && state.focus.value === s.id;
+      row.classList.toggle("is-picked", picked);
+      row.setAttribute("aria-pressed", String(picked));
       row.tabIndex = 0;
       row.role = "button";
       const ordered = s.episodes.sort(
@@ -1362,11 +1607,13 @@
     for (const work of topWorks) {
       const row = document.createElement("div");
       row.className = "link-row bar-row";
+      row.dataset.statKey = work.id;
       row.role = "button";
       row.tabIndex = 0;
       if (state.focus?.type === "work" && state.focus.value === work.id)
         row.classList.add("is-picked");
-      row.innerHTML = `<div class="bar-meta"><strong>${esc(work.title)}</strong><small>${hours(work.seconds)} · ${share(work.seconds, total)}%</small></div><div class="bar-track"><div class="bar-fill" style="width:${(work.seconds / topWorks[0].seconds) * 100}%"></div></div>`;
+      row.innerHTML = `<div class="bar-meta"><strong>${esc(work.title)}</strong><small></small></div><div class="bar-track"><div class="bar-fill" style="width:${(work.seconds / topWorks[0].seconds) * 100}%"></div></div>`;
+      setChartHours(row.querySelector("small"), work.seconds, share(work.seconds, total));
       row.onclick = () => setFocus("work", work.id, work.title);
       row.onkeydown = (event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -1419,6 +1666,7 @@
     for (const [i, [name, entry]] of directors.entries()) {
       const row = document.createElement("div");
       row.className = "rank-row";
+      row.dataset.statKey = name;
       row.tabIndex = 0;
       row.role = "button";
       if (state.focus?.type === "director" && state.focus.value === name)
@@ -1484,7 +1732,7 @@
       button.textContent = `筛选：${state.focus.label} ×`;
       button.onclick = () => {
         state.focus = null;
-        render();
+        transitionStats();
       };
       filter.append(button);
     }
@@ -1550,13 +1798,14 @@
   $("libraryReset").onclick = () => void submitLibrary(null);
   function render() {
     if (!state.snapshot) return;
-    const unresolved = identityCases.filter((ticket) => ["pending", "asset-conflict"].includes(ticket.status)).length;
-    $("linkMediaBtn").textContent = unresolved ? `作品身份工单 ${unresolved} 项待处理` : "作品身份工单";
-    const mediaTypes = new Map(state.snapshot.media.map((item) => [item.id, item.type]));
+    const unresolved = identityCases.filter((ticket) =>
+      ["pending", "asset-conflict"].includes(ticket.status),
+    ).length;
+    $("linkMediaBtn").textContent = unresolved ? `作品关联 · ${unresolved} 项待确认` : "作品关联";
     const conflictTypes = new Set(
-      identityCases.filter((ticket) => ["pending", "asset-conflict"].includes(ticket.status)).flatMap((ticket) =>
-        [ticket.from.type, ticket.recommended?.media.type].filter(Boolean),
-      ),
+      identityCases
+        .filter((ticket) => ["pending", "asset-conflict"].includes(ticket.status))
+        .flatMap((ticket) => [ticket.from.type, ticket.recommended?.media.type].filter(Boolean)),
     );
     document.querySelectorAll(".kpi-conflict").forEach((button) => {
       button.hidden =
@@ -1845,7 +2094,8 @@
         const result = await api.getWatchStatistics();
         if (!result) throw new Error("当前用户暂无可读取的观影统计数据，请确认登录状态");
         applySnapshot(result, !state.snapshot);
-        $("refreshStatus").textContent = `刷新完成 · 最近刷新：${result.refreshedAt ? dateLabel(new Date(result.refreshedAt)) : "尚未刷新"}`;
+        $("refreshStatus").textContent =
+          `刷新完成 · 最近刷新：${result.refreshedAt ? dateLabel(new Date(result.refreshedAt)) : "尚未刷新"}`;
         return;
       }
       const result = await api.getWatchStatistics();
@@ -1903,7 +2153,7 @@
       state.calendarYear = null;
       state.focus = null;
       state.activityPage = 1;
-      render();
+      transitionStats();
     }
   };
   $("customDays").onkeydown = (event) => {
@@ -1916,6 +2166,11 @@
   $("calendarYear").onchange = (event) => {
     state.calendarYear = Number(event.target.value);
     renderCalendar(slices(selectedRecords()));
+    if (!reducedMotion.matches)
+      $("calendarGrid").animate([{ opacity: 0.25 }, { opacity: 1 }], {
+        duration: 230,
+        easing: chartEase,
+      });
   };
   $("refreshBtn").onclick = () => load(true);
   $("pathDetectBtn").onclick = async () => {
@@ -1969,7 +2224,7 @@
         libraryWarning +
         (conflicts
           ? `与当前档案有 ${conflicts} 处同 ID 内容冲突。合并已禁用；替换将以备份文件为准。操作前会备份当前档案。`
-          : "合并会保留两边的非冲突资产；替换会以备份文件为准。操作前会备份当前档案。");
+          : "合并会保留两边不冲突的记录。替换会以备份文件为准。操作前会备份当前档案。");
       $("importMerge").disabled = conflicts > 0;
       $("importDialog").showModal();
     } catch (error) {
@@ -2005,263 +2260,555 @@
   let identityCases = [];
   let selectedCase = null;
   let selectedPreview = null;
+  let currentTargets = [];
   let targetRequest = 0;
   let previewRequest = 0;
-  let visibleIdentityCases = [];
-  const statusText = { pending: "待处理", "asset-conflict": "人工核对", "linked-auto": "自动完成", "linked-manual": "人工完成", "linked-unknown": "历史关联已完成", dismissed: "非同作品", deferred: "稍后处理", archived: "已归档" };
-  const identityActionText = { link: "关联作品", dismiss: "标记非同作品", defer: "稍后处理", archive: "归档", restore: "恢复" };
-  const assetText = (assets) => assets
-    ? `播放 ${assets.records} · 确认 ${assets.confirmations} · 补录 ${assets.backfill} · 候选 ${assets.candidates} · 修正 ${assets.corrections}`
-    : "无资产";
-  const mediaText = (media) => media
-    ? `${media.name} · ${media.type}${media.type === "Episode" ? ` · ${media.seriesName || media.seriesId || "未知系列"} S${media.seasonNumber ?? "?"}E${media.episodeNumber ?? "?"}` : ""} · ${media.id} · 来源 ${media.sourceId || "当前服务"} · ${Object.entries(media.providerIds || {}).map(([key,value]) => `${key}:${value}`).join(" / ") || "无外部 ID"}`
-    : "未找到作品";
-  const mediaLabel = (media) => media
-    ? `${media.name}${media.type === "Episode" ? ` · ${media.seriesName || "剧集"} S${media.seasonNumber ?? "?"}E${media.episodeNumber ?? "?"}` : ` · ${media.type}`}`
-    : "请选择目标作品";
-  const identityError = (error) => { $("identityError").textContent = error?.message || String(error); };
-  const activeIdentityStatus = (status) => ["pending", "asset-conflict"].includes(status);
-  const identityPillOptions = [
-    ["active", "待办"], ["all", "全部"], ["asset-conflict", "人工核对"],
-    ["deferred", "稍后"], ["archived", "已归档"], ["dismissed", "非同作品"],
-    ["linked-auto", "自动完成"], ["linked-manual", "人工完成"], ["linked-unknown", "历史完成"],
-  ];
+  let listRequest = 0;
+  let savingIdentity = false;
+  const statusText = {
+    pending: "待确认",
+    "asset-conflict": "待核对",
+    "linked-auto": "自动关联",
+    "linked-manual": "已关联",
+    "linked-unknown": "已关联",
+    dismissed: "已区分",
+    confirmed: "已确认",
+    deferred: "稍后处理",
+    archived: "已归档",
+  };
+  const identityActionText = {
+    link: "确认关联",
+    dismiss: "分开保留",
+    defer: "稍后处理",
+    archive: "归档",
+    restore: "移回待确认",
+    confirm: "只确认作品",
+  };
+  const identityGroups = {
+    active: ["pending", "asset-conflict"],
+    later: ["deferred", "archived"],
+    done: ["linked-auto", "linked-manual", "linked-unknown", "dismissed", "confirmed"],
+  };
+  const identityType = (media) =>
+    ({ Movie: "电影", Episode: "单集", Series: "剧集", Season: "季" })[media?.type] || "作品";
+  const identityRuntime = (media) =>
+    media?.runtimeSec ? Math.round(media.runtimeSec / 60) + " 分钟" : "";
+  const episodeLabel = (m) =>
+    m?.type === "Episode"
+      ? [
+          m.seasonNumber != null && `第 ${m.seasonNumber} 季`,
+          m.episodeNumber != null && `第 ${m.episodeNumber} 集`,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : "";
+  const mediaLabel = (m) =>
+    m
+      ? [m.seriesName, episodeLabel(m) || identityType(m), m.name, m.year, identityRuntime(m)]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+  const entryTitle = (m) => (m.type === "Unknown" ? "未保留原片名" : m.name);
+  const mediaText = (m) =>
+    [m.id, ...Object.entries(m.providerIds || {}).map(([key, id]) => `${key} ${id}`)].join(" · ");
+  const assetText = (a) =>
+    !a
+      ? ""
+      : [
+          a.records && `播放 ${a.records} 次`,
+          a.confirmations && `已看 ${a.confirmations} 次`,
+          a.backfill && "含补录时长",
+          a.candidates && "有待确认的观看",
+          a.corrections && "改过媒体库",
+        ]
+          .filter(Boolean)
+          .join(" · ") || "没有观看记录";
+  const identityError = (error) => {
+    const message = error?.message || String(error);
+    $("identityError").textContent = message.includes("已过期")
+      ? "记录已更新，请重新选择并确认。"
+      : message.replaceAll("工单档案", "观看记录");
+  };
   function renderIdentityPills() {
     const container = $("identityStatusPills");
+    const select = $("identityStatus");
     container.replaceChildren();
-    const more = document.createElement("details");
-    more.className = "identity-filter-more";
-    const summary = document.createElement("summary");
-    const lowFilter = identityPillOptions.slice(3).find(([value]) => value === $("identityStatus").value);
-    summary.textContent = lowFilter ? `更多筛选 · ${lowFilter[1]}` : "更多筛选";
-    more.open = !!lowFilter;
-    more.append(summary);
-    for (const [index, [value, label]] of identityPillOptions.entries()) {
+    for (const [value, label] of [
+      ["active", "待确认"],
+      ["later", "稍后与归档"],
+      ["done", "已处理"],
+      ["all", "全部"],
+    ]) {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "soft-btn identity-pill";
+      button.className = "identity-pill";
       button.textContent = label;
       button.dataset.status = value;
-      button.setAttribute("aria-pressed", String($("identityStatus").value === value));
-      button.onclick = () => { $("identityStatus").value = value; renderIdentityCases(); };
-      (index < 3 ? container : more).append(button);
+      button.setAttribute("aria-pressed", String(select.value === value));
+      button.onclick = () => {
+        select.value = value;
+        renderIdentityCases();
+      };
+      container.append(button);
     }
-    container.append(more);
+    if (select.selectedOptions[0]?.hidden) select.selectedOptions[0].textContent = "更多筛选";
   }
   function renderIdentityCases() {
-    const query = $("identitySearch").value.trim().toLocaleLowerCase();
+    const query = $("identitySearch").value.trim().toLowerCase();
     const filter = $("identityStatus").value;
     const shown = identityCases.filter((ticket) => {
-      if (filter === "active" && !activeIdentityStatus(ticket.status)) return false;
-      if (filter !== "active" && filter !== "all" && ticket.status !== filter) return false;
-      const searchable = [ticket.from.name, ticket.from.id, ticket.recommended?.media.name,
-        ticket.recommended?.media.id, ...ticket.reasons].join(" ").toLocaleLowerCase();
-      return searchable.includes(query);
+      if (filter !== "all" && !(identityGroups[filter] || [filter]).includes(ticket.status))
+        return false;
+      return [ticket.from, ticket.recommended?.media].some(
+        (m) => m && [mediaLabel(m), mediaText(m)].join(" ").toLowerCase().includes(query),
+      );
     });
-    if (!shown.length && filter === "active" && !query && identityCases.length) {
-      $("identityStatus").value = "all";
-      renderIdentityCases();
-      return;
-    }
-    visibleIdentityCases = shown;
     renderIdentityPills();
-    const count = (statuses) => identityCases.filter((ticket) => statuses.includes(ticket.status)).length;
-    $("identityCount").textContent = `显示 ${shown.length} / ${identityCases.length} 项 · 待处理 ${count(["pending"])} · 人工核对 ${count(["asset-conflict"])} · 自动完成 ${count(["linked-auto"])} · 已解决 ${count(["linked-manual", "linked-unknown", "dismissed"])} · 归档/稍后 ${count(["archived", "deferred"])}`;
-    if (selectedCase && !shown.some((ticket) => ticket.id === selectedCase.id)) {
-      selectedCase = null;
-      selectedPreview = null;
+    $("identityCount").textContent = `${shown.length} / ${identityCases.length} 项`;
+    const list = $("identityList");
+    const scroll = list.scrollTop;
+    list.replaceChildren();
+    if (!shown.length) {
+      selectedCase = selectedPreview = null;
+      targetRequest++;
       previewRequest++;
       $("identityDetail").hidden = true;
       $("identityCommit").disabled = true;
+      list.textContent = query
+        ? "没有匹配的作品"
+        : filter === "active"
+          ? "没有待确认的作品"
+          : "这里还没有作品";
+      return;
     }
-    const list = $("identityList");
-    list.replaceChildren();
     for (const ticket of shown) {
+      const media =
+        ticket.from.type === "Unknown" && ticket.recommended
+          ? ticket.recommended.media
+          : ticket.from;
       const row = document.createElement("button");
       row.type = "button";
-      row.className = `soft-btn identity-ticket${selectedCase?.id === ticket.id ? " is-selected" : ""}`;
+      row.className = "identity-ticket";
       row.dataset.ticketId = ticket.id;
-      row.setAttribute("aria-pressed", String(selectedCase?.id === ticket.id));
       const title = document.createElement("span");
       title.className = "identity-ticket-title";
-      title.textContent = ticket.from.name;
+      title.textContent = entryTitle(media);
       const status = document.createElement("span");
       status.className = "identity-ticket-status";
-      status.textContent = statusText[ticket.status] || ticket.status;
+      status.textContent = statusText[ticket.status];
       const summary = document.createElement("span");
       summary.className = "identity-ticket-summary";
-      summary.textContent = ticket.recommended
-        ? `${ticket.recommended.media.name} · ${ticket.reasons[0] || ticket.recommended.reasons[0] || "待核对"}`
-        : (ticket.reasons[0] || "搜索当前作品");
+      summary.textContent = [
+        episodeLabel(media),
+        media.seriesName || identityType(media),
+        media.year,
+        identityRuntime(media),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      row.title = title.textContent + " · " + summary.textContent;
       row.append(title, status, summary);
       row.onclick = () => selectIdentityCase(ticket);
       list.append(row);
     }
-    if (!selectedCase && shown.length) selectIdentityCase(shown[0]);
+    const current = shown.find((ticket) => ticket.id === selectedCase?.id);
+    list.scrollTop = current ? scroll : 0;
+    selectIdentityCase(current || shown[0]);
   }
   async function loadIdentityCases() {
-    $("identityError").textContent = "";
+    const request = ++listRequest;
     try {
-      identityCases = await api.listWatchIdentityCases();
+      const tickets = await api.listWatchIdentityCases();
+      if (request !== listRequest) return;
+      identityCases = tickets;
       renderIdentityCases();
-      if (state.snapshot) render();
-      if (selectedCase) selectIdentityCase(identityCases.find((ticket) => ticket.id === selectedCase.id) || selectedCase);
-    } catch (error) { identityError(error); }
+      if (typeof state !== "undefined" && state.snapshot) render();
+    } catch (error) {
+      if (request === listRequest) identityError(error);
+    }
+  }
+  function resetDecision() {
+    previewRequest++;
+    selectedPreview = null;
+    $("identityError").textContent = "";
+    $("identityImpact").textContent = "";
+    $("identityEpisodeReview").hidden = true;
+    $("identityEpisodeReviewCheck").checked = false;
+    $("identityCommit").hidden = $("identityCommit").disabled = true;
+    if ($("identityBack")) $("identityBack").hidden = true;
+    if ($("identityChoices")) $("identityChoices").hidden = false;
+  }
+  function showIdentityMedia(side, media, counts) {
+    $("identity" + side + "Name").textContent = media ? entryTitle(media) : "请选择作品";
+    const meta = $("identity" + side + "Meta");
+    if (meta) {
+      meta.replaceChildren();
+      if (media && media.type !== "Unknown") {
+        meta.append(
+          [media.seriesName, episodeLabel(media) || identityType(media), media.year]
+            .filter(Boolean)
+            .join(" · "),
+        );
+        const runtime = document.createElement("b");
+        runtime.textContent = identityRuntime(media) || "片长未知";
+        meta.append(runtime);
+      }
+    }
+    $("identity" + side + "Assets").textContent =
+      media?.type === "Unknown" ? "" : assetText(counts);
   }
   function selectIdentityCase(ticket) {
     targetRequest++;
-    previewRequest++;
+    composingTarget = false;
     selectedCase = ticket;
     for (const row of $("identityList").children) {
       const chosen = row.dataset.ticketId === ticket.id;
       row.classList.toggle("is-selected", chosen);
       row.setAttribute("aria-pressed", String(chosen));
     }
-    selectedPreview = null;
-    $("identityCommit").disabled = true;
-    $("identityImpact").textContent = "";
-    $("identityEpisodeReview").hidden = true;
-    $("identityEpisodeReviewCheck").checked = false;
     $("identityDetail").hidden = false;
-    $("identityTitle").textContent = `当前状态：${statusText[ticket.status] || ticket.status}`;
-    $("identityReasons").textContent = ticket.reasons.length
-      ? `${ticket.reasons[0]}${ticket.reasons.length > 1 ? ` · 另有 ${ticket.reasons.length - 1} 项` : ""}`
-      : "待人工核对";
-    $("identityAllReasons").textContent = ticket.reasons.length ? ticket.reasons.join("；") : "暂无更多原因";
-    $("identityFromName").textContent = mediaLabel(ticket.from);
-    $("identityFromAssets").textContent = assetText(ticket.fromAssets);
-    $("identityFrom").textContent = `工单 ${ticket.id} · 来源：${mediaText(ticket.from)}`;
-    $("identityRecommendation").textContent = ticket.recommended
-      ? `推荐参考：${ticket.recommended.reasons.slice(0, 2).join("；") || "请核对是否同一作品"}`
-      : "暂无推荐目标";
-    $("identityHistory").textContent = ticket.history.length
-      ? `历史：${ticket.history.map((entry) => `${entry.decidedAt} ${identityActionText[entry.action] || entry.action}${entry.toItemId ? ` → ${entry.toItemId}` : ""}`).join("；")}`
-      : "尚无处理历史";
+    const panel = $("identityDetail").firstElementChild;
+    if (panel) {
+      panel.scrollTop = 0;
+      panel.classList.remove("identity-enter");
+      void panel.offsetWidth;
+      panel.classList.add("identity-enter");
+    }
+    showIdentityMedia("From", ticket.from, ticket.fromAssets);
+    $("identityFrom").textContent =
+      `原作品 · ${ticket.id === ticket.from.id ? "" : ticket.id + " · "}${mediaText(ticket.from)}`;
+    $("identityHistory").textContent =
+      ticket.history
+        .map(
+          (entry) =>
+            `${entry.decidedAt.slice(0, 10)}  ${identityActionText[entry.confirmedSame ? "confirm" : entry.action]}`,
+        )
+        .reverse()
+        .join("\n") || "暂无操作记录";
     $("identityTargetSearch").value = "";
     $("identityTargetSearchWrap").hidden = true;
     $("identityMoreDetails").open = false;
-    renderIdentityTargets(ticket.targets);
-    $("identityPreviewRestore").hidden = ticket.status !== "archived" && ticket.status !== "dismissed" && ticket.status !== "deferred";
-    $("identityPreviewArchive").hidden = ticket.status === "archived";
-    const resolved = ["linked-auto", "linked-manual", "linked-unknown"].includes(ticket.status);
-    for (const id of ["identityPreviewLink", "identityPreviewDismiss", "identityPreviewDefer", "identityPreviewArchive"])
-      $(id).hidden = resolved;
+    const fixed = identityGroups.done.includes(ticket.status);
+    const target = ticket.recommended;
+    renderIdentityTargets(
+      fixed ? (target ? [target] : []) : ticket.targets,
+      target?.media.id,
+      "输入关键词查找作品",
+    );
   }
-  function renderIdentityTargets(targets) {
+  function renderIdentityTargets(targets, choice, emptyLabel = "未找到匹配作品，试试其他片名") {
+    currentTargets = targets;
     const select = $("identityTarget");
-    const prior = select.value;
+    const fixed = identityGroups.done.includes(selectedCase.status);
     select.replaceChildren();
+    select.disabled = !targets.length;
+    if (!choice) {
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = targets.length ? `从 ${targets.length} 项中选择作品` : emptyLabel;
+      select.append(placeholder);
+    }
     for (const target of targets) {
       const option = document.createElement("option");
       option.value = target.media.id;
-      option.textContent = `${mediaText(target.media)} · ${target.reasons.join("；")}`;
+      option.textContent = mediaLabel(target.media);
       select.append(option);
     }
-    if (targets.some((target) => target.media.id === prior)) select.value = prior;
-    else if (selectedCase?.recommended) select.value = selectedCase.recommended.media.id;
-    updateIdentityTargetInfo(targets);
-    const recommendations = $("identityRecommendations");
-    recommendations.replaceChildren();
-    for (const target of targets.slice(0, 3)) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "soft-btn identity-recommendation";
-      button.textContent = `${target.media.name} · ${target.media.type} · ${target.reasons[0] || "人工核对"}`;
-      button.title = mediaText(target.media);
-      button.dataset.targetId = target.media.id;
-      button.setAttribute("aria-pressed", String(select.value === target.media.id));
-      button.onclick = () => {
-        select.value = target.media.id;
-        updateIdentityTargetInfo(targets);
-      };
-      recommendations.append(button);
+    select.value = choice || "";
+    const container = $("identityRecommendations");
+    container.replaceChildren();
+    container.hidden = fixed;
+    if (!fixed) {
+      for (const target of targets.slice(0, 3)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "soft-btn identity-recommendation";
+        button.textContent = [
+          episodeLabel(target.media) || identityType(target.media),
+          target.media.name,
+        ].join(" · ");
+        button.title = mediaLabel(target.media);
+        button.dataset.targetId = target.media.id;
+        button.onclick = () => {
+          select.value = target.media.id;
+          updateIdentityTargetInfo();
+        };
+        container.append(button);
+      }
+      if (!targets.length) $("identityTargetSearchWrap").hidden = false;
+      if ($("identityTargetSearchWrap").hidden) {
+        const search = document.createElement("button");
+        search.type = "button";
+        search.className = "soft-btn identity-search-other";
+        search.textContent = targets.length > 3 ? "查看全部或搜索" : "搜索其他作品";
+        search.onclick = () => {
+          search.remove();
+          $("identityTargetSearchWrap").hidden = false;
+          $("identityTargetSearch").focus();
+        };
+        container.append(search);
+      }
     }
-    const searchButton = document.createElement("button");
-    searchButton.type = "button";
-    searchButton.className = "soft-btn identity-search-other";
-    searchButton.textContent = "搜索其他作品";
-    searchButton.onclick = () => {
-      $("identityTargetSearchWrap").hidden = false;
-      $("identityTargetSearch").focus();
-    };
-    recommendations.append(searchButton);
-    if (!targets.length) $("identityTargetSearchWrap").hidden = false;
+    updateIdentityTargetInfo();
   }
-  function updateIdentityTargetInfo(targets = selectedCase?.targets || []) {
-    previewRequest++;
-    $("identityEpisodeReview").hidden = true;
-    $("identityEpisodeReviewCheck").checked = false;
-    const target = targets.find((entry) => entry.media.id === $("identityTarget").value);
-    $("identityTargetName").textContent = mediaLabel(target?.media);
-    $("identityTargetAssets").textContent = assetText(target?.assets);
-    for (const button of $("identityRecommendations").children)
-      if (button.dataset.targetId) button.setAttribute("aria-pressed", String(button.dataset.targetId === target?.media.id));
-    $("identityTargetInfo").textContent = target
-      ? `目标：${mediaText(target.media)} · ${target.blockedReasons.length ? `阻断：${target.blockedReasons.join("；")}` : "无预先阻断"}`
-      : "请选择目标作品";
-    selectedPreview = null;
-    $("identityCommit").disabled = true;
-    $("identityImpact").textContent = "";
+  const reasonLabels = {
+    外部身份矛盾: "两边的影视资料编号不同",
+    单集季集序号矛盾: "季数或集数不同",
+    双方已有独立历史估算: "两边都补录过观看时长",
+    双方已有独立首次观看确认: "两边都记过首次观看",
+    双方已有独立待处理证据: "两边都有待确认的观看记录",
+    双方媒体库修正矛盾: "两边指定了不同的媒体库",
+    作品类别或目标无效: "请选择同类型的另一部作品",
+    目标作品必须属于当前服务: "请从当前媒体库中选择作品",
+    旧作品已有不同关联: "原作品已关联到其他作品",
+    作品关联形成循环: "所选作品已经关联到原作品",
+    这对作品已判定不是同一作品: "你已将这两项分开",
+    已有身份冲突记录或关联: "",
+    外部标识一致: "影视资料编号相同",
+    部分外部标识一致: "部分编号相同",
+    "名称一致，仅供人工核对": "片名相同",
+    "名称接近，仅供人工核对": "片名相似",
+  };
+  const plainReasons = (values) =>
+    values
+      .map((reason) => reasonLabels[reason] ?? reason)
+      .filter(Boolean)
+      .join("，");
+  function updateIdentityTargetInfo() {
+    resetDecision();
+    const { from, status } = selectedCase;
+    const target = currentTargets.find((t) => t.media.id === $("identityTarget").value);
+    const to = target?.media;
+    const fixed = identityGroups.done.includes(status);
+    const episode = from.type === "Episode" && (!to || to.type === "Episode");
+    const same = episode ? "同一集" : "同一部作品";
+    const blocked = target?.blockedReasons || [];
+    const largeGap =
+      from.runtimeSec &&
+      to?.runtimeSec &&
+      Math.abs(from.runtimeSec - to.runtimeSec) >
+        Math.max(180, Math.min(from.runtimeSec, to.runtimeSec) * 0.2);
+    showIdentityMedia("Target", to, target?.assets);
+    $("identityDetail").classList.toggle("different-runtime", !!largeGap);
+    for (const button of $("identityRecommendations").children) {
+      if (!button.dataset.targetId) continue;
+      const selected = button.dataset.targetId === to?.id;
+      button.setAttribute("aria-pressed", String(selected));
+      button.hidden = selected && currentTargets.length === 1;
+    }
+    $("identityTargetInfo").textContent = to ? "媒体库 · " + mediaText(to) : "";
+    if (fixed && !to) $("identityTargetName").textContent = "媒体库中已找不到这部作品";
+    $("identityTitle").textContent = fixed
+      ? { confirmed: `已确认是${same}`, dismissed: "已分开保留" }[status] || "已关联"
+      : to
+        ? `这是${same}吗？`
+        : "在媒体库里找到对应的作品";
+    $("identityReasons").textContent = fixed
+      ? status === "confirmed"
+        ? "两边的观看记录仍分别统计。"
+        : status === "dismissed"
+          ? "这两项会分别统计。选错了可以重新确认。"
+          : "原来的观看记录已归到关联的作品。"
+      : !to
+        ? "按片名或剧名搜索，选中后可对比两边的信息。"
+        : largeGap
+          ? "片长相差较大，请留意是否为不同版本。"
+          : blocked.length
+            ? plainReasons(blocked) + "。"
+            : "核对片名、年份和片长后再决定。";
+    $("identityRecommendation").textContent =
+      fixed || !to
+        ? ""
+        : blocked.length
+          ? [
+              largeGap && plainReasons(blocked),
+              from.type !== to.type ? "可以确认是同一部作品，观看记录分开统计" : "观看记录暂不合并",
+            ]
+              .filter(Boolean)
+              .join("。") + "。"
+          : plainReasons(target.reasons);
+    $("identityPreviewLink").textContent = episode ? "是同一集" : "是同一部";
+    $("identityPreviewDismiss").textContent = episode ? "不是同一集" : "不是同一部";
+    $("identityPreviewLink").hidden = $("identityPreviewDismiss").hidden = fixed || !to;
+    $("identityPreviewDefer").hidden = fixed || status === "deferred" || status === "archived";
+    $("identityPreviewArchive").hidden = fixed || status === "archived";
+    $("identityPreviewRestore").hidden = ![
+      "dismissed",
+      "deferred",
+      "archived",
+      "confirmed",
+    ].includes(status);
+    $("identityPreviewRestore").textContent = fixed ? "重新确认" : "移回待确认";
   }
   async function previewIdentityAction(action, confirmEpisodeMismatch = false) {
-    if (!selectedCase) return;
+    if (!selectedCase || savingIdentity) return;
     const request = ++previewRequest;
-    const dismissedTarget = action === "restore" && selectedCase.status === "dismissed"
-      ? [...selectedCase.history].reverse().find((entry) => entry.action === "dismiss" && entry.toItemId)?.toItemId
-      : undefined;
-    if (action === "restore" && selectedCase.status === "dismissed" && !dismissedTarget) {
-      $("identityImpact").textContent = "无法找到原非同作品配对，请重新打开工单核对历史。";
-      return;
-    }
-    const input = { fromItemId: selectedCase.from.id, action, operationId: crypto.randomUUID(),
+    const { from, history, status } = selectedCase;
+    const pairRestore = action === "restore" && ["dismissed", "confirmed"].includes(status);
+    const prior =
+      pairRestore &&
+      [...history]
+        .reverse()
+        .find((entry) =>
+          status === "confirmed" ? entry.confirmedSame : entry.action === "dismiss",
+        );
+    const toItemId = pairRestore
+      ? prior && (prior.toItemId === from.id ? prior.fromItemId : prior.toItemId)
+      : ["link", "dismiss"].includes(action)
+        ? $("identityTarget").value
+        : undefined;
+    if (pairRestore && !toItemId)
+      return identityError("找不到之前选择的作品，请重新打开作品关联。");
+    let input = {
+      fromItemId: from.id,
+      action,
+      operationId: crypto.randomUUID(),
       ...(confirmEpisodeMismatch ? { confirmEpisodeMismatch: true } : {}),
-      ...(["link", "dismiss"].includes(action) ? { toItemId: $("identityTarget").value } : {}),
-      ...(dismissedTarget ? { toItemId: dismissedTarget } : {}) };
+      ...(toItemId ? { toItemId } : {}),
+    };
+    selectedPreview = null;
     $("identityCommit").disabled = true;
+    $("identityError").textContent = "";
     try {
-      const preview = await api.previewWatchIdentityDecision(input);
-      if (request !== previewRequest || selectedCase?.from.id !== input.fromItemId) return;
+      let preview = await api.previewWatchIdentityDecision(input);
+      if (request !== previewRequest) return;
+      if (
+        action === "link" &&
+        !preview.allowed &&
+        preview.canConfirmSeparately &&
+        !preview.canConfirmEpisodeMismatch
+      ) {
+        action = "confirm";
+        input = {
+          fromItemId: from.id,
+          toItemId,
+          operationId: input.operationId,
+          action: "archive",
+          confirmedSame: true,
+        };
+        preview = await api.previewWatchIdentityDecision(input);
+        if (request !== previewRequest) return;
+      }
       selectedPreview = { input, preview };
       $("identityEpisodeReview").hidden = !preview.canConfirmEpisodeMismatch;
       if (!preview.canConfirmEpisodeMismatch) $("identityEpisodeReviewCheck").checked = false;
-      $("identityImpact").textContent = `${identityActionText[action]}：${preview.allowed ? "允许" : "暂不可执行"} · 来源 ${assetText(preview.fromAssets)} · 目标 ${assetText(preview.toAssets)}${preview.reasons.length ? ` · ${preview.reasons.join("；")}` : ""}${preview.nextStep ? ` · 下一步：${preview.nextStep}` : ""}`;
+      const impact = {
+        link: "原来的观看记录将归到所选作品，之后一起统计。",
+        confirm: "只记住你的选择。两边的观看次数和时长仍分开统计。",
+        dismiss: "以后将这两项分开，观看记录不变。",
+        archive: "从待确认列表移出，以后可以在“稍后与归档”里找回。",
+        defer: "移到“稍后与归档”，观看记录不变。",
+        restore: "移回待确认列表，可以重新选择作品。",
+      };
+      $("identityImpact").textContent = preview.allowed
+        ? plainReasons(preview.reasons) || impact[action]
+        : [plainReasons(preview.reasons), preview.nextStep].filter(Boolean).join("。");
+      if ($("identityChoices")) $("identityChoices").hidden = true;
+      if ($("identityBack")) $("identityBack").hidden = false;
+      $("identityCommit").textContent = identityActionText[action];
+      $("identityCommit").hidden = !preview.allowed;
       $("identityCommit").disabled = !preview.allowed;
-    } catch (error) { if (request === previewRequest) identityError(error); }
+    } catch (error) {
+      if (request === previewRequest) identityError(error);
+    }
   }
-  $("linkMediaBtn").onclick = () => { $("linkMediaDialog").showModal(); void loadIdentityCases(); };
+  $("linkMediaBtn").onclick = () => {
+    $("identitySearch").value = "";
+    $("identityStatus").value =
+      ["active", "later"].find((group) =>
+        identityCases.some((ticket) => identityGroups[group].includes(ticket.status)),
+      ) || "all";
+    selectedCase = null;
+    resetDecision();
+    $("linkMediaDialog").showModal();
+    void loadIdentityCases();
+  };
   $("linkCancel").onclick = () => $("linkMediaDialog").close();
+  $("linkMediaDialog").onclose = () => {
+    previewRequest++;
+    targetRequest++;
+  };
+  if ($("identityBack")) $("identityBack").onclick = resetDecision;
   $("identitySearch").oninput = renderIdentityCases;
   $("identityStatus").onchange = renderIdentityCases;
-  $("identityTarget").onchange = () => updateIdentityTargetInfo();
-  $("identityEpisodeReviewCheck").onchange = () => void previewIdentityAction("link", $("identityEpisodeReviewCheck").checked);
-  $("identityTargetSearch").oninput = async () => {
+  $("identityTarget").onchange = updateIdentityTargetInfo;
+  $("identityEpisodeReviewCheck").onchange = () =>
+    void previewIdentityAction("link", $("identityEpisodeReviewCheck").checked);
+  const targetSearch = $("identityTargetSearch");
+  let composingTarget = false;
+  const searchIdentityTargets = () => {
     if (!selectedCase) return;
     const request = ++targetRequest;
-    try {
-      const targets = await api.searchWatchIdentityTargets({ fromItemId: selectedCase.from.id, query: $("identityTargetSearch").value });
-      if (request === targetRequest) renderIdentityTargets(targets);
-    } catch (error) { if (request === targetRequest) identityError(error); }
+    const query = targetSearch.value.trim();
+    const fromItemId = selectedCase.from.id;
+    if (!query)
+      return renderIdentityTargets(
+        selectedCase.targets,
+        selectedCase.recommended?.media.id,
+        "输入关键词查找作品",
+      );
+    renderIdentityTargets([], undefined, "正在搜索…");
+    // Some input methods emit both compositionend and a final input event.
+    setTimeout(async () => {
+      if (request !== targetRequest) return;
+      try {
+        const targets = await api.searchWatchIdentityTargets({ fromItemId, query });
+        if (request === targetRequest) renderIdentityTargets(targets);
+      } catch (error) {
+        if (request !== targetRequest) return;
+        renderIdentityTargets([], undefined, "搜索失败，按回车重试");
+        identityError(error);
+      }
+    }, 160);
   };
-  for (const [id, action] of [["identityPreviewLink", "link"], ["identityPreviewDismiss", "dismiss"],
-    ["identityPreviewDefer", "defer"], ["identityPreviewArchive", "archive"], ["identityPreviewRestore", "restore"]])
+  targetSearch.addEventListener("compositionstart", () => {
+    composingTarget = true;
+    targetRequest++;
+    if (selectedCase) renderIdentityTargets([], undefined, "选好字后搜索");
+  });
+  targetSearch.addEventListener("compositionend", () => {
+    if (!composingTarget) return;
+    composingTarget = false;
+    searchIdentityTargets();
+  });
+  targetSearch.oninput = (event) => {
+    if (!composingTarget && !event.isComposing) searchIdentityTargets();
+  };
+  targetSearch.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.isComposing && !composingTarget) searchIdentityTargets();
+  };
+  for (const [id, action] of [
+    ["identityPreviewLink", "link"],
+    ["identityPreviewDismiss", "dismiss"],
+    ["identityPreviewDefer", "defer"],
+    ["identityPreviewArchive", "archive"],
+    ["identityPreviewRestore", "restore"],
+  ])
     $(id).onclick = () => void previewIdentityAction(action);
   $("identityCommit").onclick = async () => {
-    if (!selectedPreview?.preview.allowed) return;
-    const button = $("identityCommit");
-    button.disabled = true;
+    if (savingIdentity || !selectedPreview?.preview.allowed) return;
+    savingIdentity = true;
+    const { input, preview } = selectedPreview;
+    $("identityCommit").disabled = true;
     try {
-      const snapshot = await api.decideWatchIdentity({ decision: selectedPreview.input, previewToken: selectedPreview.preview.token });
+      const snapshot = await api.decideWatchIdentity({
+        decision: input,
+        previewToken: preview.token,
+      });
+      resetDecision();
       applySnapshot(snapshot, true);
-      selectedPreview = null;
-      await loadIdentityCases();
-      $("identityImpact").textContent = "操作已保存";
-    } catch (error) { identityError(error); }
+    } catch (error) {
+      resetDecision();
+      identityError(error);
+    } finally {
+      savingIdentity = false;
+    }
   };
   $("printBtn").onclick = () => window.print();
   $("gapSelect").onchange = (e) => {
     state.gap = num(e.target.value) || 15;
     state.activityPage = 1;
-    render();
+    transitionStats(render, ".table-wrap");
     void save();
   };
   $("rewatchMinutes").onchange = (e) => {
@@ -2272,13 +2819,13 @@
   $("excludeShort").onchange = (e) => {
     state.excludeShort = e.target.checked;
     state.activityPage = 1;
-    render();
+    transitionStats();
     void save();
   };
   $("recordType").onchange = (e) => {
     state.recordType = e.target.value;
     state.activityPage = 1;
-    render();
+    transitionStats(render, ".table-wrap");
   };
   const recordSearch = $("recordSearch");
   const updateRecordSearch = () => {
@@ -2301,34 +2848,40 @@
     if (b) {
       state.seriesMode = b.dataset.series;
       state.seriesPage = 1;
-      renderSeries();
+      transitionStats(renderSeries, "#seriesList");
     }
   };
   $("directorMetric").onclick = (event) => {
     const button = event.target.closest("[data-director-metric]");
     if (!button || !["duration", "count"].includes(button.dataset.directorMetric)) return;
     state.directorMetric = button.dataset.directorMetric;
-    render();
+    transitionStats(render, "#directorChart");
   };
   $("genreToggle").onclick = () => {
     state.genresExpanded = !state.genresExpanded;
-    render();
+    transitionStats(render, "#genreChart");
   };
   $("seriesPrev").onclick = () => {
     state.seriesPage--;
-    renderSeries();
+    transitionStats(renderSeries, "#seriesList");
   };
   $("seriesNext").onclick = () => {
     state.seriesPage++;
-    renderSeries();
+    transitionStats(renderSeries, "#seriesList");
   };
   $("activityPrev").onclick = () => {
     state.activityPage--;
-    renderActivities(selectedRecords(), groups(selectedRecords()));
+    transitionStats(
+      () => renderActivities(selectedRecords(), groups(selectedRecords())),
+      ".table-wrap",
+    );
   };
   $("activityNext").onclick = () => {
     state.activityPage++;
-    renderActivities(selectedRecords(), groups(selectedRecords()));
+    transitionStats(
+      () => renderActivities(selectedRecords(), groups(selectedRecords())),
+      ".table-wrap",
+    );
   };
   void load();
   api

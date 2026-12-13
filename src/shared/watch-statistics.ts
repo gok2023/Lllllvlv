@@ -56,8 +56,15 @@ export interface WatchCandidate {
   status: "accumulating" | "pending" | "later" | "ignored";
 }
 export type WatchIdentityStatus =
-  | "pending" | "linked-auto" | "linked-manual" | "linked-unknown" | "dismissed" | "deferred"
-  | "asset-conflict" | "archived";
+  | "pending"
+  | "linked-auto"
+  | "linked-manual"
+  | "linked-unknown"
+  | "dismissed"
+  | "deferred"
+  | "asset-conflict"
+  | "archived"
+  | "confirmed";
 export interface WatchIdentityAssetCounts {
   records: number;
   confirmations: number;
@@ -87,6 +94,8 @@ export interface WatchIdentityDecision {
   fromItemId: string;
   toItemId?: string;
   action: "dismiss" | "defer" | "archive" | "restore" | "link";
+  /** Pair-specific archive: same work, independent watch histories. */
+  confirmedSame?: true;
   evidenceKey: string;
   decidedAt: string;
   operationId?: string;
@@ -101,6 +110,7 @@ export interface WatchIdentityDecisionInput {
   fromItemId: string;
   toItemId?: string;
   action: WatchIdentityDecision["action"];
+  confirmedSame?: true;
   operationId?: string;
   confirmEpisodeMismatch?: boolean;
 }
@@ -110,6 +120,7 @@ export interface WatchIdentityDecisionPreview {
   reasons: string[];
   nextStep?: string;
   canConfirmEpisodeMismatch?: boolean;
+  canConfirmSeparately?: boolean;
   from: WatchMedia;
   to?: WatchMedia;
   fromAssets: WatchIdentityAssetCounts;
