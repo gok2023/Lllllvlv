@@ -102,26 +102,6 @@ jobs:
           }
           JS
       - run: pnpm exec electron-builder --${{ matrix.platform }} ${{ matrix.architectures }} --publish never
-      - name: Install the public v1.2.5 and upgrade to v1.2.6 on the disposable Windows runner
-        if: matrix.platform == 'win' && env.RELEASE_TAG == 'v1.2.6'
-        shell: pwsh
-        timeout-minutes: 5
-        run: |
-          $previous = Join-Path $env:RUNNER_TEMP 'previous-setup.exe'
-          Invoke-WebRequest 'https://github.com/gok2023/Lllllvlv/releases/download/v1.2.5/Lllllvlv-1.2.5-win-x64-setup.exe' -OutFile $previous
-          if ((Get-FileHash $previous).Hash -ne 'a7ac94d922d2ffc8c25a10729c7c6e36d55cfbf0c741e85470104139bf665b36') { throw 'Unexpected v1.2.5 installer' }
-          $profileDir = Join-Path $env:APPDATA 'Freebo'
-          New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
-          $settings = Join-Path $profileDir 'settings.json'
-          Set-Content -LiteralPath $settings -Value '{"language":"zh","autoNext":false}'
-          $current = Resolve-Path 'release/Lllllvlv-1.2.6-win-x64-setup.exe'
-          foreach ($setup in $previous, $current.Path) {
-            $result = Start-Process -FilePath $setup -ArgumentList '/S','/currentuser' -WindowStyle Hidden -Wait -PassThru
-            if ($result.ExitCode -ne 0) { throw "Setup exited with code $($result.ExitCode)" }
-            $folder = Get-ItemPropertyValue 'HKCU:\Software\f75353b1-16ff-5b48-b365-927671ef7528' -Name InstallLocation
-            $version = (Get-Item (Join-Path $folder 'Lllllvlv.exe')).VersionInfo.ProductVersion
-            Write-Output "Installed $version in $folder. Settings: $(Get-Content -LiteralPath $settings -Raw)"
-          }
       - uses: actions/upload-artifact@v7
         with:
           name: freebo-${{ matrix.platform }}
