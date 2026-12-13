@@ -15,6 +15,7 @@
 
 :root {
   --settings-sidebar-width: 216px;
+  --settings-sidebar-motion: 220ms cubic-bezier(0.2, 0, 0, 1);
 }
 @media (max-width: 1000px) {
   :root {
@@ -31,22 +32,55 @@
 }
 .settings-layout {
   grid-template-columns: var(--settings-sidebar-width) minmax(0, 1fr);
+  transition: grid-template-columns var(--settings-sidebar-motion);
 }
 .statistics-frame {
   width: calc(100% - var(--settings-sidebar-width));
+  transition: width var(--settings-sidebar-motion);
 }
-:root[data-settings-collapsed="true"] .settings-layout aside nav button {
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
+.settings-sidebar-heading,
+.settings-sidebar nav {
+  transition: margin var(--settings-sidebar-motion);
+}
+.settings-sidebar nav button {
+  transition:
+    padding-left var(--settings-sidebar-motion),
+    border-radius var(--settings-sidebar-motion),
+    background-color 150ms,
+    color 150ms;
+}
+.settings-sidebar-label {
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    opacity 140ms ease-out 55ms,
+    translate var(--settings-sidebar-motion);
+}
+:root[data-settings-collapsed="true"] .settings-sidebar-label {
+  opacity: 0;
+  translate: -6px 0;
+  transition-delay: 0ms;
+  transition-duration: 85ms;
+}
+:root[data-settings-collapsed="true"] .settings-sidebar-heading {
+  margin-inline: 14px;
+}
+:root[data-settings-collapsed="true"] .settings-sidebar nav {
+  margin-inline: 8px;
+}
+:root[data-settings-collapsed="true"] .settings-sidebar nav button {
+  padding-left: 16px;
   border-radius: 10px;
 }
-:root[data-settings-collapsed="true"] .settings-layout aside nav {
-  margin-left: 0;
-}
-:root[data-settings-collapsed="true"] .settings-layout aside {
-  padding-left: 8px;
-  padding-right: 8px;
+@media (prefers-reduced-motion: reduce) {
+  .settings-layout,
+  .statistics-frame,
+  .settings-sidebar-heading,
+  .settings-sidebar nav,
+  .settings-sidebar nav button,
+  .settings-sidebar .settings-sidebar-label {
+    transition: none;
+  }
 }
 
 @font-face {

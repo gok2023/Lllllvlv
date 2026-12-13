@@ -79,14 +79,11 @@ export function SettingsLayout() {
         pathname === settingsPaths.statistics ? "h-full min-h-0" : "min-h-full",
       )}
     >
-      <aside className="sticky top-0 flex h-[calc(100vh-88px)] flex-col px-3 py-6 max-[650px]:px-2 max-[650px]:py-5 [&>h1]:mx-4 [&>h1]:mb-6 [&>h1]:text-xl [&>nav]:flex [&>nav]:flex-col [&>nav]:gap-[3px]">
-        <div
-          className={cn(
-            "settings-sidebar-heading flex items-center justify-between gap-1 mb-6",
-            collapsed ? "px-0" : "px-2",
-          )}
-        >
-          {!collapsed && <h1 className="text-xl">{t("settings")}</h1>}
+      <aside className="settings-sidebar sticky top-0 flex h-[calc(100vh-88px)] min-w-0 flex-col overflow-x-clip py-6 max-[650px]:py-5">
+        <div className="settings-sidebar-heading mb-6 flex items-center justify-end gap-1 mx-5 max-[650px]:mx-4">
+          <h1 className="settings-sidebar-label min-w-0 flex-1 text-xl" aria-hidden={collapsed}>
+            {t("settings")}
+          </h1>
           <Button
             variant="ghost"
             size="icon"
@@ -98,7 +95,7 @@ export function SettingsLayout() {
             {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </Button>
         </div>
-        <nav className="-ml-3 max-[650px]:-ml-2" aria-label={t("settings")}>
+        <nav className="mr-3 flex flex-col gap-[3px] max-[650px]:mr-2" aria-label={t("settings")}>
           {settingPages.map(({ id, icon: Icon }) => (
             <Button
               variant="ghost"
@@ -116,18 +113,22 @@ export function SettingsLayout() {
               }}
             >
               <Icon size={17} />
-              {!collapsed && (
-                <span className="min-w-0 text-left leading-normal whitespace-normal">{t(id)}</span>
-              )}
+              <span
+                className="settings-sidebar-label min-w-0 text-left leading-normal"
+                aria-hidden={collapsed}
+              >
+                {t(id)}
+              </span>
             </Button>
           ))}
         </nav>
-        {!collapsed && (
-          <span className="mx-4 mt-auto pt-6 text-[11px] leading-[1.8] text-muted-foreground">
-            <BrandName className="text-sm" />
-            <br />v{state.version}
-          </span>
-        )}
+        <span
+          className="settings-sidebar-label mx-7 mt-auto pt-6 text-[11px] leading-[1.8] text-muted-foreground max-[650px]:mx-6"
+          aria-hidden={collapsed}
+        >
+          <BrandName className="text-sm" />
+          <br />v{state.version}
+        </span>
       </aside>
       <div
         className={cn(
