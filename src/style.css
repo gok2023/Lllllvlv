@@ -43,6 +43,7 @@
   transition: margin var(--settings-sidebar-motion);
 }
 .settings-sidebar nav button {
+  position: relative;
   transition:
     padding-left var(--settings-sidebar-motion),
     border-radius var(--settings-sidebar-motion),

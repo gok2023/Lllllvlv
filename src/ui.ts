@@ -16,6 +16,7 @@ export type SettingsPatch = Partial<
     | "visualBackground"
     | "language"
     | "setupCompleted"
+    | "updateMode"
     | "runInBackground"
     | "remindOnClose"
     | "startupVideoEnabled"

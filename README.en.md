@@ -32,7 +32,7 @@ Lllllvlv keeps Freebo's familiar library websites and local playback flow while 
 - Jellyfin viewing statistics offer year, recent 30 days, recent 7 days, custom day ranges and all-time views. Recent views use actual playback; all-time viewing counts retain confirmations and historical estimates. This feature currently supports Jellyfin only.
 - Add an ordinary HTTP(S) website as a Web Service tab. It supports browsing, without playback interception or progress sync.
 - Lllllvlv branding, an optional startup video and the Elysium visual theme. The source repository does not include the original artwork; Windows releases bundle official public wallpapers selected by the user. Copyright remains with the original creators, and the artwork is not covered by this project's Apache-2.0 code license.
-- Choose a user-data directory from Diagnostics on Windows. Upstream automatic updates are disabled in this fork.
+- Choose a user-data directory in Diagnostics and manage Lllllvlv updates under Settings → About on Windows.
 
 | System  | Players                                      |
 | ------- | -------------------------------------------- |
@@ -52,7 +52,9 @@ Cine opens the current video only. See [player integration](docs/architecture.md
 
 Servers and players can be changed in Settings. Server names are optional; saved Emby and Jellyfin credentials fill the sign-in form. Plex keeps its Web sign-in session; enter the media server address (for example `http://192.168.1.10:32400`). Choose a path manually for portable players. Server addresses support ports and reverse proxy subpaths.
 
-This personal build disables upstream automatic updates. See the [development workflow](docs/development.md#环境与源码运行) for build instructions.
+Starting with v1.2.6, the Windows installer build supports automatic downloads, notifications only, or manual updates. Patches are cumulative within a release. New base versions use Setup. Portable users can [download releases](https://github.com/gok2023/Lllllvlv/releases/latest).
+
+**Upgrading older versions** — Public builds through v1.2.5 lack the new patch loader and installer checks. Back up your profile before upgrading. An older uninstaller can remove the entire installation folder. Keep data, source code and personal files outside that folder before uninstalling or upgrading. See the [development workflow](docs/development.md#环境与源码运行) for build instructions.
 
 ## Development guide
 

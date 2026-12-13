@@ -3,10 +3,10 @@ import { execFile } from "node:child_process";
 import type { AppUpdater } from "electron-updater";
 import type { Platform, UpdateState } from "../../src/shared/types";
 
+type Patch = NonNullable<UpdateState["patch"]>;
 interface HotfixChannel {
-  download(
-    progress: (version: string, percent: number) => void,
-  ): Promise<{ version: string; notes: string; bytes: number } | undefined>;
+  check(): Promise<(Patch & { version: string }) | undefined>;
+  download(revision: number, progress: (percent: number) => void): Promise<Patch>;
   restart(): void;
 }
 
@@ -20,6 +20,7 @@ export type UpdateBackend = Pick<
   | "disableWebInstaller"
   | "logger"
   | "checkForUpdates"
+  | "downloadUpdate"
   | "quitAndInstall"
 >;
 
@@ -78,9 +79,13 @@ export class UpdateManager extends EventEmitter {
     updater.on("update-not-available", () => {
       if (!this.hotfix) this.set({ status: "up-to-date" });
     });
-    updater.on("update-available", (info) =>
-      this.set({ status: "downloading", version: info.version, percent: 0 }),
-    );
+    updater.on("update-available", (info) => {
+      this.set(
+        updater.autoDownload
+          ? { status: "downloading", version: info.version, percent: 0 }
+          : { status: "available", version: info.version },
+      );
+    });
     updater.on("download-progress", (progress) =>
       this.set({
         ...this.state,
@@ -119,13 +124,37 @@ export class UpdateManager extends EventEmitter {
     if (installing) this.emit("install-failed");
   }
 
-  check(): Promise<void> {
+  private async download(version: string, patch?: Patch) {
+    this.set({ status: "downloading", version, patch, percent: 0 });
+    if (!patch) {
+      await this.updater!.downloadUpdate();
+      return;
+    }
+    const verified = await this.hotfix!.download(patch.revision, (percent) =>
+      this.set({ ...this.state, percent }),
+    );
+    this.set({ status: "downloaded", version, percent: 100, patch: verified });
+  }
+
+  downloadAvailable(): Promise<void> {
+    const { status, version, patch } = this.state;
+    if (status !== "available" || !version || this.checking) return Promise.resolve();
+    this.checking = this.download(version, patch)
+      .catch((error) => this.fail(error))
+      .finally(() => {
+        this.checking = undefined;
+      });
+    return this.checking;
+  }
+
+  check(autoDownload = true): Promise<void> {
     if (this.checking) return this.checking;
     if (
       !this.updater ||
       ["disabled", "downloading", "downloaded", "installing"].includes(this.state.status)
     )
       return Promise.resolve();
+    this.updater.autoDownload = autoDownload;
     this.set({ status: "checking" });
     this.checking = Promise.resolve()
       .then(async () => {
@@ -136,16 +165,18 @@ export class UpdateManager extends EventEmitter {
             await result.downloadPromise;
             return;
           }
+          if (result?.isUpdateAvailable || this.state.status === "available") return;
         } catch (error) {
           if (!this.hotfix || this.state.status !== "checking") throw error;
           releaseError = error;
         }
         if (!this.hotfix) return;
-        const patch = await this.hotfix.download((version, percent) =>
-          this.set({ status: "downloading", version, percent }),
-        );
-        if (patch) this.set({ status: "downloaded", version: patch.version, percent: 100, patch });
-        else if (releaseError) throw releaseError;
+        const next = await this.hotfix.check();
+        if (next) {
+          const { version, ...patch } = next;
+          if (autoDownload) await this.download(version, patch);
+          else this.set({ status: "available", version, patch });
+        } else if (releaseError) throw releaseError;
         else this.set({ status: "up-to-date" });
       })
       .catch((error) => this.fail(error))

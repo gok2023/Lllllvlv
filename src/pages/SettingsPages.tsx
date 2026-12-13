@@ -113,6 +113,9 @@ export function SettingsLayout() {
               }}
             >
               <Icon size={17} />
+              {id === "about" && ["available", "downloaded"].includes(state.updates.status) && (
+                <span className="absolute top-1.5 right-2 size-1.5 rounded-full bg-primary" />
+              )}
               <span
                 className="settings-sidebar-label min-w-0 text-left leading-normal"
                 aria-hidden={collapsed}

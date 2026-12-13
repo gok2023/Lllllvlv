@@ -73,5 +73,8 @@ const summary = history.map((entry) => `P${entry.revision} · ${entry.notes}`).j
 const body = gzipSync(JSON.stringify({ version, revision, notes: summary, files }));
 const packet = Buffer.concat([sign(null, body, key), body]);
 writeFileSync(join(folder, `P${revision}.bin`), packet, { flag: "wx" });
-writeFileSync(join(folder, "latest.json"), JSON.stringify({ revision }) + "\n");
+writeFileSync(
+  join(folder, "latest.json"),
+  JSON.stringify({ revision, bytes: packet.length, notes: summary }) + "\n",
+);
 console.log(`v${version} P${revision} · ${packet.length} bytes`);

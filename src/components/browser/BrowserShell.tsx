@@ -380,11 +380,14 @@ export function BrowserShell() {
           <Button
             variant="ghost"
             size="icon"
-            className={page === "settings" ? "bg-accent text-primary" : undefined}
+            className={cn("relative", page === "settings" && "bg-accent text-primary")}
             aria-label={t("openSettings")}
             onClick={() => go("settings")}
           >
             <Settings2 size={19} />
+            {["available", "downloaded"].includes(state.updates.status) && (
+              <span className="absolute right-1 top-1 size-1.5 rounded-full bg-primary" />
+            )}
           </Button>
         </div>
       </header>

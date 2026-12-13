@@ -42,7 +42,12 @@ import {
 } from "./core/browser-http";
 import { isLiveWindow, sendWindowState } from "./core/window-lifecycle";
 import { z } from "zod";
-import { SettingsStore, customPlayerInputSchema, normalizeWebServiceUrl } from "./core/settings";
+import {
+  SettingsStore,
+  customPlayerInputSchema,
+  normalizeWebServiceUrl,
+  updateModeSchema,
+} from "./core/settings";
 import {
   visualThemeIds,
   visualThemes,
@@ -1897,6 +1902,7 @@ function setupIPC() {
           .optional(),
         language: z.enum(["system", "zh", "en"]).optional(),
         setupCompleted: z.boolean().optional(),
+        updateMode: updateModeSchema.optional(),
         runInBackground: z.boolean().optional(),
         remindOnClose: z.boolean().optional(),
         startupVideoEnabled: z.boolean().optional(),
@@ -2332,16 +2338,15 @@ async function closeToBackground() {
 }
 async function setupUpdates() {
   const reason = !app.isPackaged ? "development" : hotfix ? undefined : "unsupported-package";
+  const fetchPatch = (url: string) =>
+    net.fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30000) });
   updates = new UpdateManager(
     hotfix ? autoUpdater : undefined,
     reason,
     log,
     hotfix && {
-      download: (progress) =>
-        hotfix.download(
-          (url) => net.fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30000) }),
-          progress,
-        ),
+      check: () => hotfix.check(fetchPatch),
+      download: (revision, progress) => hotfix.download(fetchPatch, revision, progress),
       restart: () => {
         app.relaunch();
         app.quit();
@@ -2366,26 +2371,45 @@ async function setupUpdates() {
   });
   let previousStatus = updates.state.status;
   updates.on("change", () => {
+    const { status, version } = updates!.state;
+    const checked = previousStatus === "checking" && status !== "error";
+    previousStatus = status;
+    const notify =
+      (status === "available" || status === "downloaded") &&
+      version &&
+      version !== store.value.notifiedVersion &&
+      store.value.updateMode !== "manual" &&
+      playback.state.status === "idle" &&
+      Notification.isSupported();
+    if (checked || notify) {
+      void store
+        .save({
+          ...store.value,
+          lastUpdateCheck: checked ? Date.now() : store.value.lastUpdateCheck,
+          notifiedVersion: notify ? version : store.value.notifiedVersion,
+        })
+        .catch((error) => log(`Update preferences: ${String(error)}`));
+    }
     publish();
     buildTrayMenu();
-    if (
-      updates?.state.status === "downloaded" &&
-      previousStatus !== "downloaded" &&
-      Notification.isSupported()
-    ) {
+    if (notify) {
       const notification = new Notification({
         title: t("brand"),
-        body: t("updateDownloaded", { version: updates.state.version ?? "" }),
+        body: t(status === "available" ? "updateAvailable" : "updateDownloaded", {
+          version: version!,
+        }),
         icon: windowIcon,
       });
       notification.on("click", showUpdates);
       notification.show();
     }
-    previousStatus = updates!.state.status;
   });
-  ipcMain.handle("app:check-updates", (event) => {
+  ipcMain.handle("app:check-updates", (event, action) => {
     own(event);
-    if (!lifecycle.isQuitting) return updates?.check();
+    if (lifecycle.isQuitting) return;
+    return action === "download"
+      ? updates?.downloadAvailable()
+      : updates?.check(store.value.updateMode === "auto");
   });
   ipcMain.handle("app:install-update", async (event) => {
     own(event);
@@ -2422,13 +2446,12 @@ async function setupUpdates() {
   buildTrayMenu();
   publish();
   if (!reason) {
-    void updates.check();
-    updateTimer = setInterval(
-      () => {
-        if (!lifecycle.isQuitting) void updates?.check();
-      },
-      6 * 60 * 60 * 1000,
-    );
+    const checkAutomatically = () => {
+      const mode = store.value.updateMode;
+      if (!lifecycle.isQuitting && mode !== "manual") void updates?.check(mode === "auto");
+    };
+    checkAutomatically();
+    updateTimer = setInterval(checkAutomatically, 6 * 60 * 60 * 1000);
     updateTimer.unref();
   }
 }

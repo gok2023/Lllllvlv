@@ -51,6 +51,7 @@ export const defaultSettings: Settings = {
   visualBackground: "skyline",
   language: "system",
   setupCompleted: false,
+  updateMode: "auto",
   playerScanCompleted: false,
   runInBackground: true,
   remindOnClose: true,
@@ -96,6 +97,7 @@ export const customPlayerInputSchema = z
     mpvIpc: z.boolean().default(false),
   })
   .strict();
+export const updateModeSchema = z.enum(["auto", "notify", "manual"]);
 export const settingsSchema = z.object({
   servers: z.array(serverSchema).default(() => structuredClone(defaultSettings.servers)),
   activeServerId: z.string().optional(),
@@ -116,6 +118,9 @@ export const settingsSchema = z.object({
   ),
   language: z.enum(["system", "zh", "en"]).default(defaultSettings.language),
   setupCompleted: z.boolean().default(defaultSettings.setupCompleted),
+  updateMode: updateModeSchema.default("auto"),
+  lastUpdateCheck: z.number().optional(),
+  notifiedVersion: z.string().optional(),
   playerScanCompleted: z.boolean().default(defaultSettings.playerScanCompleted),
   runInBackground: z.boolean().default(defaultSettings.runInBackground),
   remindOnClose: z.boolean().default(defaultSettings.remindOnClose),

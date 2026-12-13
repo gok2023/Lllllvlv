@@ -125,23 +125,29 @@ export class Hotfix {
     this.save();
   }
 
-  async download(
-    fetchFile: (url: string) => Promise<Response>,
-    progress: (version: string, percent: number) => void,
-  ) {
-    const base = `https://raw.githubusercontent.com/gok2023/Lllllvlv/hotfix/v${this.version}`;
-    const manifest = await fetchFile(base + "/latest.json");
+  private get base() {
+    return `https://raw.githubusercontent.com/gok2023/Lllllvlv/hotfix/v${this.version}`;
+  }
+
+  async check(fetchFile: (url: string) => Promise<Response>) {
+    const manifest = await fetchFile(this.base + "/latest.json");
     if (manifest.status === 404) return;
     if (!manifest.ok) throw new Error(`Hotfix manifest HTTP ${manifest.status}`);
-    const { revision } = await manifest.json();
+    const { revision, notes = "", bytes = 0 } = await manifest.json();
     if (
       !Number.isSafeInteger(revision) ||
       revision <= Math.max(this.revision, this.history.skipped)
     )
       return;
-    const version = `${this.version} · P${revision}`;
-    progress(version, 0);
-    const response = await fetchFile(`${base}/P${revision}.bin`);
+    return { version: `${this.version} · P${revision}`, revision, notes, bytes };
+  }
+
+  async download(
+    fetchFile: (url: string) => Promise<Response>,
+    revision: number,
+    progress: (percent: number) => void,
+  ) {
+    const response = await fetchFile(`${this.base}/P${revision}.bin`);
     if (!response.ok) throw new Error(`Hotfix HTTP ${response.status}`);
     const size = Number(response.headers.get("content-length"));
     const reader = response.body!.getReader();
@@ -152,7 +158,7 @@ export class Hotfix {
       if (done) break;
       chunks.push(value);
       received += value.length;
-      if (size) progress(version, Math.min(99, Math.round((received * 100) / size)));
+      if (size) progress(Math.min(99, Math.round((received * 100) / size)));
     }
     const data = Buffer.concat(chunks);
     const { notes } = this.unpack(data, revision);
@@ -160,6 +166,6 @@ export class Hotfix {
     writeFileSync(join(this.folder, `P${revision}.bin`), data);
     this.history.pending = revision;
     this.save();
-    return { version, notes, bytes: data.length };
+    return { revision, notes, bytes: data.length };
   }
 }

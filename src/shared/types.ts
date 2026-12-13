@@ -77,6 +77,9 @@ export interface Settings {
   visualBackground: import("./visual-themes").VisualBackgroundId;
   language: import("./i18n").Language;
   setupCompleted: boolean;
+  updateMode?: "auto" | "notify" | "manual";
+  lastUpdateCheck?: number;
+  notifiedVersion?: string;
   playerScanCompleted: boolean;
   runInBackground: boolean;
   remindOnClose: boolean;
@@ -180,12 +183,13 @@ export interface UpdateState {
     | "idle"
     | "checking"
     | "up-to-date"
+    | "available"
     | "downloading"
     | "downloaded"
     | "installing"
     | "error";
   reason?: "development" | "unsigned-mac" | "unsupported-package";
-  patch?: { notes: string; bytes: number };
+  patch?: { revision: number; notes: string; bytes: number };
   version?: string;
   percent?: number;
 }
@@ -384,6 +388,7 @@ export interface DesktopAPI {
         | "visualBackground"
         | "language"
         | "setupCompleted"
+        | "updateMode"
         | "runInBackground"
         | "remindOnClose"
         | "startupVideoEnabled"
@@ -411,7 +416,7 @@ export interface DesktopAPI {
   openDirectory(this: void, target: AppDirectory): Promise<void>;
   copyDiagnostics(this: void): Promise<void>;
   openLink(this: void, target: "product" | "github" | "issue"): Promise<void>;
-  checkForUpdates(this: void): Promise<void>;
+  checkForUpdates(this: void, action?: "download"): Promise<void>;
   installUpdate(this: void): Promise<void>;
   rollbackHotfix(this: void): Promise<void>;
   openReleases(this: void): Promise<void>;
