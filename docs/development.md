@@ -178,9 +178,21 @@ Jellyfin 插件版本、来源和本机离线包的构建方法见 [Jellyfin 插
 
 本仓库公开 Releases 只发布应用版本，标题统一为 `Lllllvlv vX.Y.Z`，其中版本与标签一致。CI 新建草稿时设置此标题；发布者检查标题后再手动发布。草稿正文先按实际构建平台列出安装版、便携版及 `SHA256SUMS.txt` 校验入口，使用当次构建的真实附件文件名，再列面向用户的更新内容；不要改写历史版本的下载地址。`Latest` 只指向已验收的稳定应用版本。插件资源保存在独立 `plugin-archives` 分支，不单开插件 Release；固定来源、逐文件摘要和对应源码见 [Jellyfin 插件目录](jellyfin-plugins.md)。
 
-发布时保留安装包、ZIP、blockmap、`latest*.yml` 和校验和；macOS arm64/x64 在同一次 builder 调用中生成，共用一份更新元数据。本分支已关闭上游自动更新入口，发布草稿不会在应用内触发自动更新。
+发布时保留安装包、ZIP、blockmap、`latest*.yml` 和校验和。macOS arm64/x64 在同一次 builder 调用中生成，共用一份更新元数据。Windows 安装版检查已发布的稳定 Release，草稿不触发更新。
 
-需要重新打包已有标签时，从 `main` 手动运行同一工作流并指定 `release_tag`。工作流检出该标签并校验应用版本，使用该标签的源码与当前工作流配置生成产物，无需移动版本标签。`v1.2.4` 的原脚本指向已撤下的插件资源 Release；当前工作流仅在手动重打该标签的 Windows 作业中下载不可变归档，核对旧标签的 bundle 摘要并预置 payload，再由旧标签打包钩子逐文件校验。直接从旧标签启动旧工作流没有此预置步骤。macOS 仅在对应 secret 非空时设置签名与公证环境变量；未配置时生成未签名安装包。
+### Windows 累积补丁
+
+首次使用需要先发布含补丁加载器的正式版。原 v1.2.5 的更新入口已关闭，用户需手动升级一次。客户端行为见 [构建与升级](architecture.md#构建与升级)。
+
+1. 项目已生成 Ed25519 公钥 `electron/hotfix-key.json`。维护者将对应的本机 `artifacts/private/hotfix.pem` 完整内容一次性设置为仓库 Actions secret `HOTFIX_PRIVATE_KEY`，并单独妥善保存私钥。私钥不提交。只在全新项目初始化时使用 `pnpm hotfix keygen`，更换公钥需要发新正式版。
+2. 保持 `package.json` 版本与目标正式标签一致。可更新主进程业务代码、预加载、前端 JS、HTML 和 CSS。加载器、运行时、依赖或安装资源发生变化时发正式版。补丁中的业务代码须能直接运行在该正式版上。
+3. 将已验收的修改合入 `main` 后，在 GitHub Actions 手动执行 [Publish Windows hotfix](../.github/workflows/hotfix.yml)，选择 `main` 并填写用户可见的更新说明。工作流会比对正式标签、构建和签名，将 `vX.Y.Z/P序号.bin` 和同目录的 `latest.json` 一起推到 `hotfix` 分支。首次运行自动建分支，不创建 Release 或移动标签。每个编号包含全部业务代码，可跳号升级。修订已发布补丁时发布更高编号。
+
+本机预览执行 `pnpm build` 后运行 `pnpm hotfix release/hotfix-preview "更新说明"`。仅在本地输出目录递增编号，不上传。包由 64 字节 Ed25519 签名和 gzip 压缩的 JSON 组成，正式版本号、补丁编号、说明和代码均在签名范围内。
+
+### 历史标签重打包
+
+需要重新打包已有标签时，从 `main` 手动运行 [Check and package](../.github/workflows/ci.yml) 并指定 `release_tag`。工作流检出该标签并校验应用版本，使用该标签的源码与当前工作流配置生成产物，无需移动版本标签。`v1.2.4` 的原脚本指向已撤下的插件资源 Release；当前工作流仅在手动重打该标签的 Windows 作业中下载不可变归档，核对旧标签的 bundle 摘要并预置 payload，再由旧标签打包钩子逐文件校验。直接从旧标签启动旧工作流没有此预置步骤。macOS 仅在对应 secret 非空时设置签名与公证环境变量；未配置时生成未签名安装包。
 
 ### v1.2.4 历史标签本地重打包
 

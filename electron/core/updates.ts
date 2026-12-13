@@ -3,6 +3,13 @@ import { execFile } from "node:child_process";
 import type { AppUpdater } from "electron-updater";
 import type { Platform, UpdateState } from "../../src/shared/types";
 
+interface HotfixChannel {
+  download(
+    progress: (version: string, percent: number) => void,
+  ): Promise<{ version: string; notes: string; bytes: number } | undefined>;
+  restart(): void;
+}
+
 export type UpdateBackend = Pick<
   AppUpdater,
   | "on"
@@ -52,6 +59,7 @@ export class UpdateManager extends EventEmitter {
     private readonly updater: UpdateBackend | undefined,
     reason: UpdateState["reason"],
     private readonly log: (message: string) => void,
+    private readonly hotfix?: HotfixChannel,
   ) {
     super();
     this.state = reason ? { status: "disabled", reason } : { status: "idle" };
@@ -67,7 +75,9 @@ export class UpdateManager extends EventEmitter {
       error: (message) => log(`Update error: ${String(message)}`),
     };
     updater.on("checking-for-update", () => this.set({ status: "checking" }));
-    updater.on("update-not-available", () => this.set({ status: "up-to-date" }));
+    updater.on("update-not-available", () => {
+      if (!this.hotfix) this.set({ status: "up-to-date" });
+    });
     updater.on("update-available", (info) =>
       this.set({ status: "downloading", version: info.version, percent: 0 }),
     );
@@ -81,7 +91,13 @@ export class UpdateManager extends EventEmitter {
     updater.on("update-downloaded", (info) =>
       this.set({ status: "downloaded", version: info.version, percent: 100 }),
     );
-    updater.on("error", (error) => this.fail(error));
+    updater.on("error", (error) => {
+      if (!this.hotfix || this.state.status !== "checking") this.fail(error);
+    });
+  }
+
+  canRollback() {
+    return !this.checking && !this.installing && this.state.status !== "downloaded";
   }
 
   private set(state: UpdateState) {
@@ -113,8 +129,24 @@ export class UpdateManager extends EventEmitter {
     this.set({ status: "checking" });
     this.checking = Promise.resolve()
       .then(async () => {
-        const result = await this.updater!.checkForUpdates();
-        if (result?.downloadPromise) await result.downloadPromise;
+        let releaseError: unknown;
+        try {
+          const result = await this.updater!.checkForUpdates();
+          if (result?.downloadPromise) {
+            await result.downloadPromise;
+            return;
+          }
+        } catch (error) {
+          if (!this.hotfix || this.state.status !== "checking") throw error;
+          releaseError = error;
+        }
+        if (!this.hotfix) return;
+        const patch = await this.hotfix.download((version, percent) =>
+          this.set({ status: "downloading", version, percent }),
+        );
+        if (patch) this.set({ status: "downloaded", version: patch.version, percent: 100, patch });
+        else if (releaseError) throw releaseError;
+        else this.set({ status: "up-to-date" });
       })
       .catch((error) => this.fail(error))
       .finally(() => {
@@ -131,7 +163,8 @@ export class UpdateManager extends EventEmitter {
       .then(async () => {
         // quitAndInstall closes windows before before-quit on some platforms.
         await prepareToQuit();
-        this.updater!.quitAndInstall(false, true);
+        if (this.state.patch) this.hotfix!.restart();
+        else this.updater!.quitAndInstall(Boolean(this.hotfix), true);
       })
       .catch((error) => this.fail(error))
       .finally(() => {

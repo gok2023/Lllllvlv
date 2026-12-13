@@ -16,6 +16,7 @@
     "dev": "node scripts/dev.mjs",
     "dev:web": "vite --host 127.0.0.1",
     "build": "vite build && node scripts/build-electron.mjs",
+    "hotfix": "node scripts/hotfix.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "start": "pnpm build && electron .",
     "typecheck": "tsc --noEmit",

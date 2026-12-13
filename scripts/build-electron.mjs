@@ -4,7 +4,9 @@ import { rm } from "node:fs/promises";
 await rm("dist-electron", { recursive: true, force: true });
 await build({
   entryPoints: {
-    main: "electron/main.ts",
+    main: "electron/bootstrap.ts",
+    runtime: "electron/runtime.ts",
+    application: "electron/main.ts",
     preload: "electron/preload.ts",
     "emby-preload": "electron/providers/emby/emby-preload.ts",
     "jellyfin-preload": "electron/providers/jellyfin/jellyfin-preload.ts",

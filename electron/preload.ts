@@ -99,6 +99,7 @@ const api: DesktopAPI = {
   openLink: (target) => ipcRenderer.invoke("app:open-link", target),
   checkForUpdates: () => ipcRenderer.invoke("app:check-updates"),
   installUpdate: () => ipcRenderer.invoke("app:install-update"),
+  rollbackHotfix: () => ipcRenderer.invoke("app:rollback-hotfix"),
   openReleases: () => ipcRenderer.invoke("app:open-releases"),
   onState: (callback) => {
     const listener = (_event: unknown, state: AppState) => callback(state);

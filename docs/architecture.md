@@ -137,11 +137,20 @@ stateDiagram-v2
 
 ## 构建与升级
 
-开发与打包共用主进程和预加载构建链，安装包及更新元数据由 electron-builder 生成。主进程通过 electron-updater 从固定的 GitHub Releases 获取正式版本，不接受渲染端指定更新来源。
+Windows NSIS 安装版启动时和每 6 小时检查一次更新，也可在「设置 → 关于」手动检查。便携版和其他平台保留手动下载入口，开发版不联网检查。正式版和补丁共用下载提示、播放中重启确认和退出清理。更新来源由主进程固定。
 
-自动更新适用于 Developer ID 签名的 macOS 安装版、Windows NSIS 安装版、Linux AppImage 和 deb，其余构建使用手动下载。
+```mermaid
+flowchart TD
+    Check["检查 GitHub Releases"] -->|有新正式版| Full["electron-updater 下载并等待用户确认重启"]
+    Check -->|没有新版或查询失败| Patch["读取 hotfix 分支中该正式版的补丁清单"]
+    Patch -->|有更新| Download["下载累积包并验证签名和版本"]
+    Download --> Restart["用户选择重启或下次正常启动"]
+    Restart --> Load["固定加载器验证补丁并启动业务代码"]
+    Load -->|界面首次请求状态| Ready["确认新补丁可用"]
+    Load -->|启动中断| Fallback["下次启动回退并跳过该编号"]
+```
 
-下载与安装分开：下载不会触发重启，关闭 `autoInstallOnAppQuit`，重启安装共用退出清理流程。macOS Squirrel 已暂存的更新仍可能在应用退出后的再次启动时安装。签名与发布操作见 [打包与发布](development.md#打包与发布)。
+正式版由 electron-builder 生成安装包和差分元数据，差分不可用时可能下载完整包。确认重启后请求静默安装。补丁保存在当前数据目录的 `updates/vX.Y.Z/`，包含已打包的主进程业务代码、预加载和前端代码。安装包内的 `main.cjs` 和 `runtime.cjs` 负责单实例、数据目录和补丁加载，图片和字体从安装包复制到本地缓存。每次启动从签名包还原代码，版本号随正式版隔离。手动回退恢复上一可用补丁或安装包自带代码，不回滚用户数据。发布步骤见 [打包与发布](development.md#打包与发布)。
 
 ## 验证边界
 

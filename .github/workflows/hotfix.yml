@@ -1,0 +1,55 @@
+name: Publish Windows hotfix
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: 补丁更新说明
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: publish-windows-hotfix
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'gok2023/Lllllvlv'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check installed runtime against the release tag
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          git cat-file -e "$tag:electron/bootstrap.ts"
+          git diff --exit-code "$tag" HEAD -- package.json pnpm-lock.yaml public resources \
+            scripts/build-electron.mjs electron/bootstrap.ts electron/runtime.ts \
+            electron/core/{hotfix,single-instance,user-data-location}.ts electron/hotfix-key.json
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Prepare the patch branch
+        run: |
+          if git show-ref --verify --quiet refs/remotes/origin/hotfix; then
+            git worktree add --detach "$RUNNER_TEMP/patches" origin/hotfix
+          else
+            git worktree add --orphan -b hotfix "$RUNNER_TEMP/patches"
+          fi
+      - name: Sign cumulative patch
+        env:
+          HOTFIX_PRIVATE_KEY: ${{ secrets.HOTFIX_PRIVATE_KEY }}
+          NOTES: ${{ inputs.notes }}
+        run: node scripts/hotfix.mjs "$RUNNER_TEMP/patches" "$NOTES"
+      - name: Publish patch and manifest
+        run: |
+          cd "$RUNNER_TEMP/patches"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- 'v*/P*.bin' 'v*/latest.json'
+          git commit -m "chore: 发布 Windows 累积补丁 ($GITHUB_SHA)"
+          git push origin HEAD:refs/heads/hotfix

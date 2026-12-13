@@ -76,7 +76,11 @@ export const en = {
   updateAutomaticDescription:
     "Updates are checked and downloaded automatically. Restart when you are ready.",
   updateDevelopment: "Development builds do not check for updates.",
-  updateForkDisabled: "Updates are disabled in this build.",
+  patchDownloaded: "Patch v{{version}} is ready · {{size}} KB. It will apply on next launch.",
+  patchRecovered: "The patch failed to start. A working version has been restored.",
+  patchRollback: "Roll back and restart",
+  patchRollbackDescription:
+    "Playback will stop. The previous version will be restored and this patch skipped. Settings and watch history will be kept.",
   updateManual: "Download updates for this build from the releases page.",
   updateChecking: "Checking for updates…",
   updateCurrent: "You are up to date.",

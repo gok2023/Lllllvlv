@@ -32,7 +32,7 @@ import {
   stat,
   readdir,
 } from "node:fs/promises";
-import { constants, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { constants, readFileSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import {
   browserUserAgent,
@@ -41,7 +41,6 @@ import {
   guardServerAccess,
 } from "./core/browser-http";
 import { isLiveWindow, sendWindowState } from "./core/window-lifecycle";
-import { SingleInstance } from "./core/single-instance";
 import { z } from "zod";
 import { SettingsStore, customPlayerInputSchema, normalizeWebServiceUrl } from "./core/settings";
 import {
@@ -84,10 +83,8 @@ import { CredentialStore, credentialsSchema, credentialOriginMatches } from "./c
 import { loadFavicon } from "./core/favicon";
 import { diagnosticSnapshot, productLink } from "./core/diagnostics";
 import { applicationDirectories, openApplicationDirectory } from "./core/app-directories";
-import { UserDataLocation } from "./core/user-data-location";
 import { AppLifecycle } from "./core/app-lifecycle";
-import { UpdateManager, hasMacUpdateSignature, updateDisabledReason } from "./core/updates";
-import { autoUpdater } from "electron-updater";
+import { UpdateManager } from "./core/updates";
 import { WatchStatisticsStore, watchLinkSafeErrors } from "./core/watch-statistics";
 import { WatchStatisticsPathLocator } from "./core/watch-statistics-path";
 import { JellyfinPluginManager } from "./core/jellyfin-plugins";
@@ -101,27 +98,15 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "freebo-startup", privileges: { standard: true, secure: true, stream: true } },
 ]);
 
-app.setName("Lllllvlv");
-const isolatedUserData = !app.isPackaged && !!process.env.FREEBO_USER_DATA_DIR;
-const userDataLocation = new UserDataLocation(
-  app.getPath("appData"),
-  join(app.getPath("appData"), "Freebo"),
-);
-let userDataPath: string;
-try {
-  userDataPath = isolatedUserData
-    ? process.env.FREEBO_USER_DATA_DIR!
-    : process.platform === "win32"
-      ? userDataLocation.resolve()
-      : join(app.getPath("appData"), "Freebo");
-} catch (error) {
-  dialog.showErrorBox("Lllllvlv 数据目录不可访问", String(error));
-  process.exit(1);
-}
-mkdirSync(userDataPath, { recursive: true });
-app.setPath("userData", userDataPath);
-const instance = new SingleInstance(app, showMainWindow);
-if (!instance.primary) app.quit();
+const {
+  isolatedUserData,
+  userDataLocation,
+  userDataPath,
+  instance,
+  windowReady,
+  hotfix,
+  autoUpdater,
+} = require(join(app.getAppPath(), "dist-electron/runtime.cjs")) as typeof import("./runtime");
 const store = new SettingsStore(join(userDataPath, "settings.json"), (event) => {
   if (event.type === "reset") log(t("settingsReset"));
   else
@@ -714,8 +699,9 @@ function state(): AppState {
     settings: store.value,
     playback: playback.state,
     platform: process.platform as Platform,
-    version: app.getVersion(),
-    updates: updates?.state ?? { status: "disabled", reason: "fork-disabled" },
+    version: hotfix?.revision ? `${app.getVersion()} · P${hotfix.revision}` : app.getVersion(),
+    updates: updates?.state ?? { status: "idle" },
+    hotfix: hotfix && { revision: hotfix.revision, recovered: hotfix.recovered },
     webStatus: activeView?.webStatus ?? "closed",
     webError: activeView?.webError,
     credentialsAvailable,
@@ -1251,7 +1237,10 @@ function setupIPC() {
         throw new UserFacingError(error instanceof z.ZodError ? "invalidInput" : "actionFailed");
       }
     });
-  handle("app:state", () => state());
+  handle("app:state", () => {
+    hotfix?.ready();
+    return state();
+  });
   const pluginServer = (input: unknown) => {
     const id = z.uuid().parse(input);
     const server = store.value.servers.find(
@@ -2334,22 +2323,23 @@ async function closeToBackground() {
   }
 }
 async function setupUpdates() {
-  // Keep the upstream updater integration available for a future release.
-  const upstreamUpdatesEnabled = false;
-  const packageType = join(process.resourcesPath, "package-type");
-  const reason = !upstreamUpdatesEnabled
-    ? "fork-disabled"
-    : updateDisabledReason({
-        packaged: app.isPackaged,
-        platform: process.platform as Platform,
-        portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE),
-        appImage: Boolean(process.env.APPIMAGE),
-        deb: existsSync(packageType) && readFileSync(packageType, "utf8").trim() === "deb",
-        macSigned:
-          process.platform !== "darwin" ||
-          (app.isPackaged && (await hasMacUpdateSignature(process.execPath))),
-      });
-  updates = new UpdateManager(reason ? undefined : autoUpdater, reason, log);
+  const reason = !app.isPackaged ? "development" : hotfix ? undefined : "unsupported-package";
+  updates = new UpdateManager(
+    hotfix ? autoUpdater : undefined,
+    reason,
+    log,
+    hotfix && {
+      download: (progress) =>
+        hotfix.download(
+          (url) => net.fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30000) }),
+          progress,
+        ),
+      restart: () => {
+        app.relaunch();
+        app.quit();
+      },
+    },
+  );
   updates.on("install-failed", () => {
     void lifecycle
       .prepareToQuit()
@@ -2387,16 +2377,22 @@ async function setupUpdates() {
   });
   ipcMain.handle("app:check-updates", (event) => {
     own(event);
-    if (reason !== "fork-disabled" && !lifecycle.isQuitting) return updates?.check();
+    if (!lifecycle.isQuitting) return updates?.check();
   });
   ipcMain.handle("app:install-update", (event) => {
     own(event);
-    if (reason !== "fork-disabled" && !lifecycle.isQuitting)
-      return updates?.install(() => lifecycle.prepareToQuit());
+    if (!lifecycle.isQuitting) return updates?.install(() => lifecycle.prepareToQuit());
+  });
+  ipcMain.handle("app:rollback-hotfix", async (event) => {
+    own(event);
+    if (!hotfix?.revision || lifecycle.isQuitting || !updates?.canRollback()) return;
+    hotfix.rollback();
+    await lifecycle.prepareToQuit();
+    app.relaunch();
+    app.quit();
   });
   ipcMain.handle("app:open-releases", (event) => {
     own(event);
-    if (reason === "fork-disabled") return;
     return shell.openExternal("https://github.com/gok2023/Lllllvlv/releases/latest");
   });
   buildTrayMenu();
@@ -2565,7 +2561,7 @@ void app.whenReady().then(async () => {
   });
   if (process.env.FREEBO_DEV_URL) await window.loadURL(process.env.FREEBO_DEV_URL);
   else await window.loadFile(join(__dirname, "../dist/index.html"));
-  instance.windowReady();
+  windowReady(showMainWindow);
   const startupServer = store.value.servers.find(
     (item) => item.id === store.value.activeServerId && item.providerId === "jellyfin",
   );

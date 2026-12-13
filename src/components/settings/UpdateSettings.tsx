@@ -17,20 +17,14 @@ import { useAppTranslation } from "../../i18n";
 
 export function UpdateSettings({ state, run }: { state: AppState; run: RunAction }) {
   const { t } = useAppTranslation();
-  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState<"install" | "rollback" | null>(null);
   const update = state.updates;
   const busy = ["checking", "downloading", "installing"].includes(update.status);
   const install = () => void run("install-update", (api) => api.installUpdate());
   const status = (() => {
     switch (update.status) {
       case "disabled":
-        return t(
-          update.reason === "fork-disabled"
-            ? "updateForkDisabled"
-            : update.reason === "development"
-              ? "updateDevelopment"
-              : "updateManual",
-        );
+        return t(update.reason === "development" ? "updateDevelopment" : "updateManual");
       case "checking":
         return t("updateChecking");
       case "up-to-date":
@@ -41,6 +35,11 @@ export function UpdateSettings({ state, run }: { state: AppState; run: RunAction
           percent: update.percent ?? 0,
         });
       case "downloaded":
+        if (update.patch)
+          return t("patchDownloaded", {
+            version: update.version ?? "",
+            size: Math.ceil(update.patch.bytes / 1024),
+          });
         return t("updateDownloaded", { version: update.version ?? "" });
       case "installing":
         return t("updateInstalling");
@@ -62,8 +61,7 @@ export function UpdateSettings({ state, run }: { state: AppState; run: RunAction
             {status}
           </p>
         </div>
-        {update.status === "disabled" && update.reason === "fork-disabled" ? null : update.status ===
-          "disabled" ? (
+        {update.status === "disabled" ? (
           <Button
             variant="outline"
             onClick={() => void run("releases", (api) => api.openReleases())}
@@ -78,7 +76,7 @@ export function UpdateSettings({ state, run }: { state: AppState; run: RunAction
               if (update.status !== "downloaded")
                 void run("check-updates", (api) => api.checkForUpdates());
               else if (state.playback.status === "idle") install();
-              else setConfirmRestart(true);
+              else setConfirmRestart("install");
             }}
           >
             {update.status === "downloaded" ? (
@@ -94,15 +92,48 @@ export function UpdateSettings({ state, run }: { state: AppState; run: RunAction
           </Button>
         )}
       </div>
-      <AlertDialog open={confirmRestart} onOpenChange={setConfirmRestart}>
+      {update.patch && <p className="mt-3 whitespace-pre-line text-sm">{update.patch.notes}</p>}
+      {state.hotfix?.recovered && (
+        <p className="mt-2 text-xs text-muted-foreground">{t("patchRecovered")}</p>
+      )}
+      {!!state.hotfix?.revision && update.status !== "downloaded" && (
+        <Button
+          className="mt-3"
+          variant="outline"
+          disabled={busy}
+          onClick={() => setConfirmRestart("rollback")}
+        >
+          {t("patchRollback")}
+        </Button>
+      )}
+      <AlertDialog
+        open={!!confirmRestart}
+        onOpenChange={(open) => {
+          if (!open) setConfirmRestart(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("restartUpdate")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("updateStopsPlayback")}</AlertDialogDescription>
+            <AlertDialogTitle>
+              {t(confirmRestart === "rollback" ? "patchRollback" : "restartUpdate")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t(
+                confirmRestart === "rollback" ? "patchRollbackDescription" : "updateStopsPlayback",
+              )}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={install}>{t("restartUpdate")}</AlertDialogAction>
+            {confirmRestart === "rollback" ? (
+              <AlertDialogAction
+                onClick={() => void run("rollback-hotfix", (api) => api.rollbackHotfix())}
+              >
+                {t("patchRollback")}
+              </AlertDialogAction>
+            ) : (
+              <AlertDialogAction onClick={install}>{t("restartUpdate")}</AlertDialogAction>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -184,7 +184,8 @@ export interface UpdateState {
     | "downloaded"
     | "installing"
     | "error";
-  reason?: "development" | "unsigned-mac" | "unsupported-package" | "fork-disabled";
+  reason?: "development" | "unsigned-mac" | "unsupported-package";
+  patch?: { notes: string; bytes: number };
   version?: string;
   percent?: number;
 }
@@ -195,6 +196,7 @@ export interface AppState {
   platform: Platform;
   version: string;
   updates: UpdateState;
+  hotfix?: { revision: number; recovered: boolean };
   webStatus: "closed" | "loading" | "ready" | "error";
   webError?: string;
   credentialsAvailable: boolean;
@@ -407,6 +409,7 @@ export interface DesktopAPI {
   openLink(this: void, target: "product" | "github" | "issue"): Promise<void>;
   checkForUpdates(this: void): Promise<void>;
   installUpdate(this: void): Promise<void>;
+  rollbackHotfix(this: void): Promise<void>;
   openReleases(this: void): Promise<void>;
   onState(this: void, callback: (state: AppState) => void): () => void;
   onAddServer(this: void, callback: () => void): () => void;

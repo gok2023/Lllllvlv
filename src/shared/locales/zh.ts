@@ -73,7 +73,11 @@ export const zh = {
   downloadLatest: "下载最新版本",
   updateAutomaticDescription: "启动后自动检查并下载更新，准备好后由你选择重启。",
   updateDevelopment: "开发版不检查更新。",
-  updateForkDisabled: "此版本已停用软件更新。",
+  patchDownloaded: "补丁 v{{version}} 已就绪 · {{size}} KB，下次启动时生效。",
+  patchRecovered: "补丁未能正常启动，已回退到可用版本。",
+  patchRollback: "回退补丁并重启",
+  patchRollbackDescription:
+    "将停止当前播放，恢复上一可用版本，并跳过当前补丁。设置和观影记录将保留。",
   updateManual: "此版本请从发布页下载更新。",
   updateChecking: "正在检查更新…",
   updateCurrent: "已是最新版本。",

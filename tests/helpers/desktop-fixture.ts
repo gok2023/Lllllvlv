@@ -226,6 +226,7 @@ export function createDesktopFixture() {
     openLink: vi.fn(async () => {}),
     checkForUpdates: vi.fn(async () => {}),
     installUpdate: vi.fn(async () => {}),
+    rollbackHotfix: vi.fn(async () => {}),
     openReleases: vi.fn(async () => {}),
   };
   return { api, push, state: () => state, listenerCount: () => listeners.size + addListeners.size };
