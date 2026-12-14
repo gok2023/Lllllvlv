@@ -1,0 +1,74 @@
+{
+  "theme": "elysium",
+  "format": 1,
+  "revision": 1,
+  "notes": "首发五张 4K 原图，搭配各自的画面位置、遮罩与界面配色。",
+  "backgrounds": {
+    "skyline": {
+      "name": "Skyline",
+      "position": "50% 48%",
+      "artTint": "#171c2080",
+      "contentTint": "#171c20d9",
+      "controlTint": "#283638e8",
+      "mask": "linear-gradient(90deg, #10171bd9 0%, #10171b80 42%, #10171b10 100%)",
+      "foreground": "#eee8da",
+      "mutedForeground": "#d6d5c9",
+      "file": "disco-skyline-wallpaper-4k.png",
+      "sha256": "7a14c3198af3aede2ed0f98bb44a82c6fe84caf9ec7fb6b5c70a64e1b7f371b6",
+      "bytes": 10295544
+    },
+    "church": {
+      "name": "Church",
+      "position": "55% 48%",
+      "artTint": "#1b1c20a3",
+      "contentTint": "#1b1c20df",
+      "controlTint": "#333f42eb",
+      "mask": "linear-gradient(90deg, #11171bdf 0%, #11171b85 44%, #11171b16 100%)",
+      "foreground": "#eee8da",
+      "mutedForeground": "#d6d5c9",
+      "file": "disco-church-wallpaper-4k.png",
+      "sha256": "87bed08f9e543310421916b7a462a1013624444552a9e118b5afcd69369c0dab",
+      "bytes": 4910899
+    },
+    "conquest": {
+      "name": "Conquest",
+      "position": "52% 50%",
+      "artTint": "#1b2023a3",
+      "contentTint": "#1b2023df",
+      "controlTint": "#344747eb",
+      "mask": "linear-gradient(90deg, #13191ddd 0%, #13191d80 44%, #13191d12 100%)",
+      "foreground": "#eee8da",
+      "mutedForeground": "#d6d5c9",
+      "file": "disco-conquest-wallpaper-4k.png",
+      "sha256": "88d849d9284f127cc6335718e9ab206c722b68fd78c21ee7b6b7a6d32efd1541",
+      "bytes": 13695806
+    },
+    "ruud": {
+      "name": "Ruud",
+      "position": "50% 42%",
+      "artTint": "#202021a3",
+      "contentTint": "#202021df",
+      "controlTint": "#393d3deb",
+      "mask": "linear-gradient(90deg, #17191bdf 0%, #17191b85 44%, #17191b12 100%)",
+      "foreground": "#eee8da",
+      "mutedForeground": "#d6d5c9",
+      "file": "disco-ruud-wallpaper-4k.png",
+      "sha256": "446a355e3245cddc6e8c7e5b52fbdbee7308e6b6676d364328567608aff1a77e",
+      "bytes": 7225787
+    },
+    "thoughtcabinet": {
+      "name": "Thought Cabinet",
+      "position": "50% 46%",
+      "artTint": "#1a1c22a3",
+      "contentTint": "#1a1c22df",
+      "controlTint": "#303b45eb",
+      "mask": "linear-gradient(90deg, #13171edf 0%, #13171e85 44%, #13171e12 100%)",
+      "foreground": "#eee8da",
+      "mutedForeground": "#d6d5c9",
+      "file": "disco-thoughtcabinet-wallpaper-4k.png",
+      "sha256": "1d42a0ba0d14ce2494cbdf40daad6cd8a281a1f3d3a1fcff657c5b8f1ddd3b5c",
+      "bytes": 18061704
+    }
+  },
+  "signature": "5H+B5AtNn7pUc7ivukxX0xvD4yvuz+G5CZUJvj60OvWv9Mx2Xw6l31x+pknDZxdXW9ehG9nA0jG5SewhA7ipDg=="
+}
