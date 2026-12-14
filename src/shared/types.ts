@@ -193,6 +193,12 @@ export interface UpdateState {
   version?: string;
   percent?: number;
 }
+export interface ThemeUpdateState {
+  status: "idle" | "checking" | "available" | "current" | "downloading" | "error";
+  installed?: {revision: number; notes: string; backgrounds: Record<string, import("./visual-themes").BackgroundPreset>};
+  available?: {revision: number; notes: string; bytes: number};
+  percent?: number;
+}
 export interface AppState {
   revision: number;
   settings: Settings;
@@ -200,6 +206,7 @@ export interface AppState {
   platform: Platform;
   version: string;
   updates: UpdateState;
+  elysium?: ThemeUpdateState;
   hotfix?: {
     revision: number;
     recovered: boolean;
@@ -417,6 +424,7 @@ export interface DesktopAPI {
   copyDiagnostics(this: void): Promise<void>;
   openLink(this: void, target: "product" | "github" | "issue"): Promise<void>;
   checkForUpdates(this: void, action?: "download"): Promise<void>;
+  updateElysium(this: void, action: "check" | "download"): Promise<void>;
   installUpdate(this: void): Promise<void>;
   rollbackHotfix(this: void): Promise<void>;
   openReleases(this: void): Promise<void>;

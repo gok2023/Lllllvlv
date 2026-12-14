@@ -225,6 +225,7 @@ export function createDesktopFixture() {
     copyDiagnostics: vi.fn(async () => {}),
     openLink: vi.fn(async () => {}),
     checkForUpdates: vi.fn(async () => {}),
+    updateElysium: vi.fn(async () => {}),
     installUpdate: vi.fn(async () => {}),
     rollbackHotfix: vi.fn(async () => {}),
     openReleases: vi.fn(async () => {}),

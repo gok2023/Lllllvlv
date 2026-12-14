@@ -75,10 +75,10 @@ export function UpdateSettings({ state, run }: { state: AppState; run: RunAction
     }
   })();
   return (
-    <div className="mt-8 border-t pt-6">
+    <div className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1 basis-64">
-          <h3>{t("softwareUpdates")}</h3>
+          <h3>Lllllvlv · v{state.version}</h3>
           <p
             role="status"
             className={`mt-1.5 text-xs ${update.status === "error" ? "text-destructive" : "text-muted-foreground"}`}

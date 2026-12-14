@@ -6,4 +6,18 @@ Elysium 只影响 Lllllvlv 自有窗口。首页使用画作全幅铺底，左�
 
 设置页只在设置布局内加轻度暗层；居中的内容 section 自身携带向边缘消散的局部径向暗部，随实际面板大小变化。统计页的面板、卡片、图表、表格与控件使用稳定深色底和高对比文字，背景画作仍在间隙可见。两处均只对局部表面模糊，不对整幅画作做模糊处理。
 
-五张画作从用户本机同名 PNG 复制到 `public/themes/elysium/backgrounds/`，依次为 Skyline、Church、Conquest、Ruud、Thought Cabinet。每张原图 3840×2160，约 4.9–18.1 MB，当前保持原始质量。该目录的 `disco-*-wallpaper-4k.png` 被 `.gitignore` 忽略，但 Vite 构建仍会将它们复制进 `dist/`；未取得画作分发许可前，不得公开发布包含它们的构建或安装包。Elysium 使用者需要自行提供相应本地图片。扩展契约和验证边界见 [视觉主题](themes.md)。
+## 获取主题
+
+Windows 安装版 v1.2.6 先在「设置 → 关于 → 软件更新」安装 P1 或更高补丁。重启后选择旁边的「主题更新」，点击「检查主题更新」和「获取主题」。已经启用 Elysium 时保留所选画作，新资源即时生效。使用其他主题时可先预览，再点击「应用主题」。
+
+[主题分支](https://github.com/gok2023/Lllllvlv/tree/themes)中的 T1 包含 Skyline、Church、Conquest、Ruud、Thought Cabinet 五张 3840 × 2160 原始 PNG，合计约 51.7 MiB。维护者已确认本批原图可公开分发，画作不适用项目代码许可。后续新增画作须单独确认分发权限。
+
+客户端仅在手动检查时请求 `elysium/latest.json`，验证签名后显示版本、说明和所需下载量。资源存入实际用户数据目录的 `themes/elysium/`，以 SHA-256 标识。已下载的完整图片可复用，全部就绪后才切换 `installed.json`。通过应用内 `elysium-art` 协议离线读取。安装目录、软件补丁版本和主题版本相互独立。
+
+## 发布主题
+
+1. 从远端取得最新 `themes` 分支，在独立目录准备发布。使用 Node.js 24。将当前五张原图按原文件名放在源码的 `public/themes/elysium/backgrounds/`。该目录的原图不提交到 main。Vite 构建会复制本地原图，公开应用构建使用干净检出。
+2. 调整 [画作预设](../src/shared/visual-themes.ts) 或替换对应 PNG。在源码目录执行 `node scripts/elysium.mjs <主题分支目录> "更新说明"`。脚本按上一份清单递增 T 编号，使用与[累积补丁](development.md#windows-累积补丁)相同的密钥签署独立格式的清单。私钥不要复制到主题目录。
+3. 核对说明、编号与文件变化。只在 `themes` 分支提交说明、清单和新增图片，保留旧资源。正常推送后从客户端检查、下载并验证画作切换。不要将预览编号发布为正式版本。
+
+格式 1 支持现有五张画作的图片、焦点、遮罩和材质色。新增画作 ID、修改布局或组件样式仍需发应用补丁。扩展契约见[视觉主题](themes.md)。

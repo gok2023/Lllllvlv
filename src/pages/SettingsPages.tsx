@@ -28,6 +28,7 @@ import { ServerManagementRow } from "../components/servers/ServerManagementRow";
 import { BrandLogo, BrandName } from "../components/shared/Brand";
 import { DiagnosticsPanel } from "../components/settings/DiagnosticsPanel";
 import { UpdateSettings } from "../components/settings/UpdateSettings";
+import { ThemeUpdates } from "../components/settings/ThemeUpdates";
 import { JellyfinPluginSettings } from "../components/settings/JellyfinPluginSettings";
 import { useApp } from "../runtime/context";
 import { useAppTranslation } from "../i18n";
@@ -478,12 +479,13 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
   const serverId = state.watchStatisticsServerId;
   const theme = resolveVisualTheme(state.settings.visualTheme);
   const background = state.settings.visualBackground;
+  const artwork = state.elysium?.installed?.backgrounds;
   const syncVisualTheme = useCallback(() => {
     const selected = resolveVisualBackground(
       "elysium",
       background,
     ) as keyof typeof elysiumBackgrounds;
-    const preset = elysiumBackgrounds[selected];
+    const preset = artwork?.[selected] ?? elysiumBackgrounds[selected];
     frame.current?.contentWindow?.postMessage(
       {
         channel: "watch-statistics",
@@ -502,7 +504,7 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
       },
       "*",
     );
-  }, [theme, background]);
+  }, [theme, background, artwork]);
   useEffect(() => {
     const appearance = new MutationObserver(syncVisualTheme);
     appearance.observe(document.documentElement, { attributeFilter: ["class"] });
@@ -662,6 +664,7 @@ export function DiagnosticsPage() {
 export function AboutPage() {
   const { state, run } = useApp();
   const { t } = useAppTranslation();
+  const [themes, setThemes] = useState(false);
   return (
     <>
       <Heading title={t("about")} />
@@ -687,7 +690,33 @@ export function AboutPage() {
           </div>
         )}
       </div>
-      <UpdateSettings state={state} run={run} />
+      <div className="mt-7 border-t pt-5">
+        <div className="inline-flex rounded-lg bg-muted/70 p-1">
+          <Button
+            size="sm"
+            variant={themes ? "ghost" : "default"}
+            aria-pressed={!themes}
+            onClick={() => setThemes(false)}
+          >
+            {t("softwareUpdates")}
+            {themes && ["available", "downloaded"].includes(state.updates.status) && (
+              <span className="size-1.5 rounded-full bg-primary" />
+            )}
+          </Button>
+          <Button
+            size="sm"
+            variant={themes ? "default" : "ghost"}
+            aria-pressed={themes}
+            onClick={() => setThemes(true)}
+          >
+            {t("themeUpdates")}
+            {!themes && state.elysium?.available && (
+              <span className="size-1.5 rounded-full bg-primary" />
+            )}
+          </Button>
+        </div>
+        {themes ? <ThemeUpdates /> : <UpdateSettings state={state} run={run} />}
+      </div>
     </>
   );
 }

@@ -15,6 +15,7 @@ export function App() {
   const popup = surface === "servers" || surface === "playback";
   const theme = state?.settings.theme ?? "system";
   const visualTheme = resolveVisualTheme(state?.settings.visualTheme);
+  const artwork = state?.elysium?.installed?.backgrounds;
   const pathname = useLocation({ select: (location) => location.pathname });
   const { clearError } = actions;
   useEffect(() => clearError(), [pathname, clearError]);
@@ -37,7 +38,8 @@ export function App() {
     const id = resolveVisualBackground(visualTheme, state?.settings.visualBackground);
     const preset =
       id && "backgrounds" in themeDefinition
-        ? themeDefinition.backgrounds[id as keyof typeof themeDefinition.backgrounds]
+        ? ((visualTheme === "elysium" ? artwork?.[id] : undefined) ??
+          themeDefinition.backgrounds[id as keyof typeof themeDefinition.backgrounds])
         : undefined;
     if (!preset) {
       keys.forEach((key) => root.style.removeProperty(`--theme-background-${key}`));
@@ -54,7 +56,7 @@ export function App() {
     root.style.setProperty("--theme-background-mask", preset.mask);
     root.style.setProperty("--theme-background-foreground", preset.foreground);
     root.style.setProperty("--theme-background-muted-foreground", preset.mutedForeground);
-  }, [visualTheme, state?.settings.visualBackground]);
+  }, [visualTheme, state?.settings.visualBackground, artwork]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");

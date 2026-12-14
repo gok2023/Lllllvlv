@@ -90,6 +90,7 @@ import { diagnosticSnapshot, productLink } from "./core/diagnostics";
 import { applicationDirectories, openApplicationDirectory } from "./core/app-directories";
 import { AppLifecycle } from "./core/app-lifecycle";
 import { UpdateManager } from "./core/updates";
+import { ElysiumUpdates } from "./core/elysium";
 import { upgradeIssue } from "./core/windows-upgrade";
 import { WatchStatisticsStore, watchLinkSafeErrors } from "./core/watch-statistics";
 import { WatchStatisticsPathLocator } from "./core/watch-statistics-path";
@@ -101,6 +102,7 @@ import type {
 } from "../src/shared/watch-statistics";
 
 protocol.registerSchemesAsPrivileged([
+  { scheme: "elysium-art", privileges: { standard: true, secure: true } },
   { scheme: "freebo-startup", privileges: { standard: true, secure: true, stream: true } },
 ]);
 
@@ -113,6 +115,7 @@ const {
   hotfix,
   autoUpdater,
 } = require(join(app.getAppPath(), "dist-electron/runtime.cjs")) as typeof import("./runtime");
+const elysium = new ElysiumUpdates(join(userDataPath, "themes", "elysium"), publish);
 const patchHistory = hotfix?.revision
   ? JSON.parse(readFileSync(join(__dirname, "../dist/patch-history.json"), "utf8"))
   : [];
@@ -710,6 +713,7 @@ function state(): AppState {
     platform: process.platform as Platform,
     version: hotfix?.revision ? `${app.getVersion()} · P${hotfix.revision}` : app.getVersion(),
     updates: updates?.state ?? { status: "idle" },
+    elysium: elysium.state,
     hotfix: hotfix && {
       revision: hotfix.revision,
       recovered: hotfix.recovered,
@@ -1250,6 +1254,7 @@ function setupIPC() {
         throw new UserFacingError(error instanceof z.ZodError ? "invalidInput" : "actionFailed");
       }
     });
+  handle("app:update-elysium", (input) => elysium.run(z.enum(["check", "download"]).parse(input)));
   handle("app:state", () => {
     hotfix?.ready();
     return state();
@@ -2462,6 +2467,7 @@ app.on("web-contents-created", (_event, contents) => {
 void app.whenReady().then(async () => {
   if (!instance.primary) return;
   await store.load();
+  protocol.handle("elysium-art", (request) => elysium.serve(request));
   protocol.handle("freebo-startup", (request) => {
     const url = new URL(request.url);
     if (url.host !== "video" || url.pathname !== "/current")

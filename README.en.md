@@ -31,7 +31,7 @@ Lllllvlv keeps Freebo's familiar library websites and local playback flow while 
 
 - Jellyfin viewing statistics offer year, recent 30 days, recent 7 days, custom day ranges and all-time views. Recent views use actual playback; all-time viewing counts retain confirmations and historical estimates. This feature currently supports Jellyfin only.
 - Add an ordinary HTTP(S) website as a Web Service tab. It supports browsing, without playback interception or progress sync.
-- Lllllvlv branding, an optional startup video and the Elysium visual theme. The source repository does not include the original artwork; Windows releases bundle official public wallpapers selected by the user. Copyright remains with the original creators, and the artwork is not covered by this project's Apache-2.0 code license.
+- Customize the startup video and the Elysium theme. Starting with v1.2.6 P1, open Settings → About → Theme updates to get [five 4K artworks and their palettes](https://github.com/gok2023/Lllllvlv/tree/themes). Apply the theme immediately and use it offline.
 - Choose a user-data directory in Diagnostics and manage Lllllvlv updates under Settings → About on Windows.
 
 | System  | Players                                      |
