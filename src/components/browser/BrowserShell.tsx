@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   AlertCircle,
@@ -27,6 +27,7 @@ import { useAppTranslation } from "../../i18n";
 import { useApp } from "../../runtime/context";
 import { settingsPaths, pageFromPath } from "../../routing";
 import { StatisticsFrame } from "../../pages/SettingsPages";
+import { nightreignArt, NightreignGallery } from "../../themes/nightreign/HomeLayout";
 import { settingsDrafts } from "../../runtime/settings-drafts";
 
 export function BrowserShell() {
@@ -47,8 +48,17 @@ export function BrowserShell() {
     }
   }, [page, pathname]);
   const [enjoyBackground, setEnjoyBackground] = useState(false);
-  const showingBackground =
-    enjoyBackground && page === "home" && state.settings.visualTheme === "elysium";
+  const nightreign = state.settings.visualTheme === "nightreign";
+  const portraits = state.nightreign?.installed?.backgrounds;
+  const artwork = useMemo(
+    () =>
+      nightreign && typeof document !== "undefined"
+        ? nightreignArt(document.baseURI, portraits)
+        : undefined,
+    [nightreign, portraits],
+  );
+  const canEnjoy = page === "home" && (nightreign || state.settings.visualTheme === "elysium");
+  const showingBackground = enjoyBackground && canEnjoy;
   const enjoyTrigger = useRef<HTMLButtonElement>(null);
   const enjoyLayer = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -114,11 +124,13 @@ export function BrowserShell() {
   return (
     <div
       className={`browser-shell flex h-screen flex-col overflow-hidden platform-${state.platform} ${state.fullscreen ? "fullscreen" : ""}`}
+      style={artwork}
+      data-scene={nightreign ? page : undefined}
     >
       {state.settings.visualTheme === "elysium" && (
         <div className="elysium-owned-background" aria-hidden="true" />
       )}
-      {page === "home" && state.settings.visualTheme === "elysium" && (
+      {canEnjoy && (
         <Button
           inert={showingBackground}
           ref={enjoyTrigger}
@@ -144,7 +156,9 @@ export function BrowserShell() {
             setEnjoyBackground(false);
             requestAnimationFrame(() => enjoyTrigger.current?.focus());
           }}
-        />
+        >
+          {nightreign && <NightreignGallery />}
+        </div>
       )}
       <header inert={showingBackground} className="browser-chrome">
         <div className="tab-strip">

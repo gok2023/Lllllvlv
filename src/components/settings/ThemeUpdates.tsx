@@ -4,16 +4,28 @@ import { useApp } from "../../runtime/context";
 import { useAppTranslation } from "../../i18n";
 import { Button } from "../ui/button";
 import { OptionSelect } from "../shared/OptionSelect";
+import { visualThemes } from "../../shared/visual-themes";
+import type { DownloadableTheme } from "../../shared/types";
 
 export function ThemeUpdates() {
+  return (
+    <div className="divide-y">
+      <ThemePack theme="nightreign" />
+      <ThemePack theme="elysium" />
+    </div>
+  );
+}
+
+function ThemePack({ theme }: { theme: DownloadableTheme }) {
   const { state, run, update } = useApp();
   const { t } = useAppTranslation();
   const [selection, select] = useState(state.settings.visualBackground);
-  const { installed, available, status, percent } = state.elysium ?? { status: "idle" };
+  const { installed, available, status, percent } = state[theme] ?? { status: "idle" };
   const busy = status === "checking" || status === "downloading";
   const active =
-    state.settings.visualTheme === "elysium" && state.settings.visualBackground === selection;
-  const preview = installed?.backgrounds[selection];
+    state.settings.visualTheme === theme &&
+    (theme === "nightreign" || state.settings.visualBackground === selection);
+  const preview = installed?.backgrounds[theme === "nightreign" ? "scholar" : selection];
   const message =
     status === "error"
       ? t("themeFailed")
@@ -30,12 +42,15 @@ export function ThemeUpdates() {
               ? t("themeCurrent")
               : installed
                 ? t("themeLocal")
-                : t("themeDescription");
+                : t(theme === "nightreign" ? "nightreignDescription" : "themeDescription");
   return (
-    <div className="mt-4">
+    <div className="py-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1 basis-60">
-          <h3>Elysium{installed && ` · T${installed.revision}`}</h3>
+          <h3>
+            {visualThemes[theme].name}
+            {installed && ` · T${installed.revision}`}
+          </h3>
           <p
             role="status"
             className={`mt-1.5 text-xs ${status === "error" ? "text-destructive" : "text-muted-foreground"}`}
@@ -47,7 +62,9 @@ export function ThemeUpdates() {
           disabled={busy}
           variant={available ? "default" : "outline"}
           onClick={() =>
-            void run("theme-update", (api) => api.updateElysium(available ? "download" : "check"))
+            void run("theme-update-" + theme, (api) =>
+              api.updateTheme(theme, available ? "download" : "check"),
+            )
           }
         >
           {busy ? (
@@ -84,24 +101,36 @@ export function ThemeUpdates() {
       {installed && preview && (
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <img
-            className="aspect-video w-48 rounded-md object-cover"
+            className={
+              theme === "nightreign"
+                ? "aspect-[4/5] w-24 rounded-md object-contain"
+                : "aspect-video w-48 rounded-md object-cover"
+            }
             src={preview.file}
             alt={preview.name}
           />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-            <OptionSelect
-              label={t("visualBackground")}
-              value={selection}
-              onValueChange={select}
-              options={Object.entries(installed.backgrounds).map(([value, art]) => ({
-                value,
-                label: art.name,
-              }))}
-            />
+            {theme === "elysium" && (
+              <OptionSelect
+                label={t("visualBackground")}
+                value={selection}
+                onValueChange={select}
+                options={Object.entries(installed.backgrounds).map(([value, art]) => ({
+                  value,
+                  label: art.name,
+                }))}
+              />
+            )}
             <Button
               variant="outline"
               disabled={active}
-              onClick={() => update({ visualTheme: "elysium", visualBackground: selection })}
+              onClick={() =>
+                update(
+                  theme === "elysium"
+                    ? { visualTheme: theme, visualBackground: selection }
+                    : { visualTheme: theme },
+                )
+              }
             >
               {t(active ? "themeApplied" : "applyTheme")}
             </Button>

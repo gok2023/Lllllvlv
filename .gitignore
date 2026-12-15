@@ -12,6 +12,7 @@ coverage/
 artifacts/private/
 *.log
 /public/themes/elysium/backgrounds/disco-*-wallpaper-4k.png
+/public/themes/nightreign/
 /.pnpm-store/
 /.tmp-validation/
 /resources/jellyfin-plugins/payload/

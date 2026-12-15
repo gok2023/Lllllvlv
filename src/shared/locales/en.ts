@@ -70,6 +70,8 @@ export const en = {
   showFreebo: "Show Lllllvlv",
   softwareUpdates: "Software updates",
   themeUpdates: "Theme updates",
+  nightreignDescription: "Ten character illustrations for different pages and sidebar layouts. Available offline after download.",
+  nightreignHint: "Get the Nightreign artwork in About → Theme updates.",
   checkThemeUpdates: "Check for themes",
   themeDescription: "Five 4K artworks with matching palettes. Download once and keep across app updates.",
   themeAvailable: "T{{version}} available · {{size}} MiB to download",

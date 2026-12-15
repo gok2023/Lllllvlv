@@ -193,9 +193,10 @@ export interface UpdateState {
   version?: string;
   percent?: number;
 }
-export interface ThemeUpdateState {
+export type DownloadableTheme = "elysium" | "nightreign";
+export interface ThemeUpdateState<Art = import("./visual-themes").BackgroundPreset> {
   status: "idle" | "checking" | "available" | "current" | "downloading" | "error";
-  installed?: {revision: number; notes: string; backgrounds: Record<string, import("./visual-themes").BackgroundPreset>};
+  installed?: { revision: number; notes: string; backgrounds: Record<string, Art> };
   available?: {revision: number; notes: string; bytes: number};
   percent?: number;
 }
@@ -207,6 +208,7 @@ export interface AppState {
   version: string;
   updates: UpdateState;
   elysium?: ThemeUpdateState;
+  nightreign?: ThemeUpdateState<{ file: string; name: string }>;
   hotfix?: {
     revision: number;
     recovered: boolean;
@@ -424,7 +426,7 @@ export interface DesktopAPI {
   copyDiagnostics(this: void): Promise<void>;
   openLink(this: void, target: "product" | "github" | "issue"): Promise<void>;
   checkForUpdates(this: void, action?: "download"): Promise<void>;
-  updateElysium(this: void, action: "check" | "download"): Promise<void>;
+  updateTheme(this: void, theme: DownloadableTheme, action: "check" | "download"): Promise<void>;
   installUpdate(this: void): Promise<void>;
   rollbackHotfix(this: void): Promise<void>;
   openReleases(this: void): Promise<void>;

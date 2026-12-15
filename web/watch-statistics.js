@@ -9,11 +9,15 @@
       if (event.source !== window.parent || event.data?.channel !== "watch-statistics") return;
       if (event.data.event === "visual-theme") {
         const { theme, appearance, colors } = event.data;
-        if (!["original", "slate", "elysium"].includes(theme)) return;
+        if (!["original", "slate", "elysium", "nightreign"].includes(theme)) return;
         if (appearance !== "light" && appearance !== "dark") return;
         const root = document.documentElement;
         root.dataset.visualTheme = theme;
         root.dataset.appearance = appearance;
+        const { scholar } = event.data;
+        if (theme === "nightreign" && /^elysium-art:\/\/nightreign\/[a-f0-9]{64}\.webp$/.test(scholar))
+          root.style.setProperty("--nr-scholar", 'url("' + scholar + '")');
+        else root.style.removeProperty("--nr-scholar");
         const allowed = {
           contentTint: "--elysium-content",
           controlTint: "--elysium-control",

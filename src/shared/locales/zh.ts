@@ -68,6 +68,8 @@ export const zh = {
   showFreebo: "显示 Lllllvlv",
   softwareUpdates: "软件更新",
   themeUpdates: "主题更新",
+  nightreignDescription: "十幅角色插画随页面和侧栏布局变化，下载后可离线使用。",
+  nightreignHint: "前往「关于 → 主题更新」获取 Nightreign 画作。",
   checkThemeUpdates: "检查主题更新",
   themeDescription: "五张 4K 原画与专属配色。可单独下载，升级软件后仍可使用。",
   themeAvailable: "可获取 T{{version}} · 需下载 {{size}} MiB",

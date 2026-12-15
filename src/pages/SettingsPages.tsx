@@ -44,6 +44,7 @@ import {
 import { settingsPaths } from "../routing";
 import { showProductLinks } from "../shared/product-links";
 import { settingsDrafts } from "../runtime/settings-drafts";
+import { NightreignPortrait } from "../themes/nightreign/HomeLayout";
 
 const settingPages = [
   { id: "servers", icon: Globe2 },
@@ -79,6 +80,7 @@ export function SettingsLayout() {
         "settings-layout grid",
         pathname === settingsPaths.statistics ? "h-full min-h-0" : "min-h-full",
       )}
+      data-section={settingPages.find(({ id }) => pathname.startsWith(settingsPaths[id]))?.id}
     >
       <aside className="settings-sidebar sticky top-0 flex h-[calc(100vh-88px)] min-w-0 flex-col overflow-x-clip py-6 max-[650px]:py-5">
         <div className="settings-sidebar-heading mb-6 flex items-center justify-end gap-1 mx-5 max-[650px]:mx-4">
@@ -126,6 +128,9 @@ export function SettingsLayout() {
             </Button>
           ))}
         </nav>
+        {state.settings.visualTheme === "nightreign" && (
+          <NightreignPortrait collapsed={collapsed} />
+        )}
         <span
           className="settings-sidebar-label mx-7 mt-auto pt-6 text-[11px] leading-[1.8] text-muted-foreground max-[650px]:mx-6"
           aria-hidden={collapsed}
@@ -341,7 +346,14 @@ export function GeneralPage() {
           ]}
         />
       </SettingRow>
-      <SettingRow title={t("visualTheme")}>
+      <SettingRow
+        title={t("visualTheme")}
+        description={
+          state.settings.visualTheme === "nightreign" && !state.nightreign?.installed
+            ? t("nightreignHint")
+            : undefined
+        }
+      >
         <OptionSelect
           label={t("visualTheme")}
           value={state.settings.visualTheme}
@@ -480,6 +492,7 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
   const theme = resolveVisualTheme(state.settings.visualTheme);
   const background = state.settings.visualBackground;
   const artwork = state.elysium?.installed?.backgrounds;
+  const scholar = state.nightreign?.installed?.backgrounds.scholar.file;
   const syncVisualTheme = useCallback(() => {
     const selected = resolveVisualBackground(
       "elysium",
@@ -490,6 +503,7 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
       {
         channel: "watch-statistics",
         event: "visual-theme",
+        scholar: theme === "nightreign" ? scholar : undefined,
         theme,
         appearance: document.documentElement.classList.contains("dark") ? "dark" : "light",
         colors:
@@ -504,7 +518,7 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
       },
       "*",
     );
-  }, [theme, background, artwork]);
+  }, [theme, background, artwork, scholar]);
   useEffect(() => {
     const appearance = new MutationObserver(syncVisualTheme);
     appearance.observe(document.documentElement, { attributeFilter: ["class"] });
@@ -710,7 +724,7 @@ export function AboutPage() {
             onClick={() => setThemes(true)}
           >
             {t("themeUpdates")}
-            {!themes && state.elysium?.available && (
+            {!themes && (state.elysium?.available || state.nightreign?.available) && (
               <span className="size-1.5 rounded-full bg-primary" />
             )}
           </Button>

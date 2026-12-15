@@ -1,3 +1,16 @@
+export const nightreignPortraits = [
+  "wylder",
+  "duchess",
+  "guardian",
+  "ironeye",
+  "raider",
+  "executor",
+  "recluse",
+  "scholar",
+  "undertaker",
+  "revenant",
+] as const;
+
 export interface NativeThemePalette {
   background: string;
   card: string;
@@ -104,6 +117,13 @@ export const visualThemes = {
     },
     backgrounds: elysiumBackgrounds,
     defaultBackground: "skyline",
+  },
+  nightreign: {
+    name: "Nightreign",
+    native: {
+      light: { background: "#121729", card: "#1d2540", tab: "#202530", symbol: "#eef0f4" },
+      dark: { background: "#0b0e1c", card: "#161d33", tab: "#161a22", symbol: "#eef0f4" },
+    },
   },
 } as const satisfies Record<string, VisualThemeDefinition>;
 

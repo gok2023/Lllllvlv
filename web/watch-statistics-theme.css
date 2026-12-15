@@ -95,6 +95,141 @@
     --dialog-shadow: #0b1220a6;
   }
 
+  :root[data-visual-theme="nightreign"] {
+    color-scheme: dark;
+    background: radial-gradient(ellipse at 36% 24%, #253565, transparent 72%), #0a0f20;
+    background-attachment: fixed;
+    --bg: transparent;
+    --panel: #121c37cc;
+    --panel2: #1e2846f5;
+    --line: #92a3d245;
+    --line2: #899cc493;
+    --text: #f1efe8;
+    --sub: #c9d4ee;
+    --muted: #c3cfea;
+    --accent: #b5d8ff;
+    --on-accent: #101731;
+    --selected: #334972;
+    --hover: #2c395c;
+    --red: #ffb7b5;
+    --dialog: #18213a;
+    --scrim: #050a1ac7;
+    --radius: 4px;
+    --font-heading: Georgia, "SimSun", "Songti SC", serif;
+    --heading-weight: 400;
+    --title-size: 26px;
+    --section-size: 21px;
+  }
+  :root[data-visual-theme="nightreign"][data-appearance="dark"] {
+    --panel: #0c142dce;
+    --panel2: #19213af7;
+  }
+  /* Keep the painting and the glass in the same compositing context as the scrolling data. */
+  :root[data-visual-theme="nightreign"] body::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: 74%;
+    /* Align the eyes (30% down the original painting) with the free space by the controls. */
+    background: var(--nr-scholar, url("./themes/nightreign/scholar.webp")) 38% calc(30% - 30vh + 115px) /
+      max(128%, 124vh) auto no-repeat;
+    mask-image: linear-gradient(90deg, transparent, #000 53%, #000b);
+    opacity: 0.86;
+    pointer-events: none;
+    z-index: -1;
+  }
+  :root[data-visual-theme="nightreign"] main {
+    padding-inline: clamp(14px, 3vw, 52px);
+  }
+  :root[data-visual-theme="nightreign"] .top {
+    padding: 10px 0 20px;
+    gap: 18px;
+    border-color: var(--line2);
+  }
+  :root[data-visual-theme="nightreign"] .identity {
+    flex-basis: 100%;
+    text-shadow: 0 1px 4px #050914;
+  }
+  :root[data-visual-theme="nightreign"] .top-actions {
+    flex-basis: min(100%, 430px);
+    margin-right: auto;
+  }
+  :root[data-visual-theme="nightreign"] :is(.seg, .soft-btn) {
+    background-color: var(--panel2);
+  }
+  :root[data-visual-theme="nightreign"] .soft-btn:hover {
+    background-color: var(--hover);
+  }
+  :root[data-visual-theme="nightreign"] .section {
+    background: #080e216e;
+    backdrop-filter: blur(9px) saturate(85%);
+    border-top: 1px solid var(--line2);
+    padding: 0 clamp(10px, 1.4vw, 20px) 16px;
+  }
+  :root[data-visual-theme="nightreign"] .section:has(> .section-body[inert]) {
+    padding-bottom: 0;
+  }
+  :root[data-visual-theme="nightreign"] .section-header {
+    padding: 13px 0 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  :root[data-visual-theme="nightreign"] .section-index {
+    color: #eac992;
+    letter-spacing: 0.14em;
+  }
+  :root[data-visual-theme="nightreign"] .kpi:not(:hover) {
+    background: linear-gradient(135deg, #1a284ab8, #0d162c96);
+    box-shadow: inset 0 1px #b4caff17;
+  }
+  :root[data-visual-theme="nightreign"] .kpi-value {
+    color: #fff3db;
+  }
+  :root[data-visual-theme="nightreign"] :is(.notice:not(:empty), .footer) {
+    background: linear-gradient(90deg, #0b1229d9, #0c1631aa);
+    padding: 8px 12px;
+  }
+  @media (min-width: 1480px) {
+    :root[data-visual-theme="nightreign"] main {
+      width: 74%;
+      margin-inline: auto max(0px, 36% - 840px);
+    }
+    :root[data-visual-theme="nightreign"] body::after {
+      /* Keep both the lifted book and the crown of crystals in view. */
+      --scholar-space: max(26vw, 100vw - 1600px - max(0px, 36vw - 840px));
+      --scholar-width: min(calc(var(--scholar-space) * 1.8), 110vh);
+      inset: 0 auto 0 calc(var(--scholar-space) * 0.5 - var(--scholar-width) * 0.42);
+      margin-block: auto;
+      width: var(--scholar-width);
+      height: min(100vh, var(--scholar-width) * 0.91);
+      background-size: 100% auto;
+      /* The printed heading ends at 12% of the 4:5 artwork, just above the crystals. */
+      background-position: center 45%;
+      mask-image:
+        linear-gradient(90deg, transparent, black 15%, black 59%, transparent 94%),
+        linear-gradient(transparent, black 5%, black 80%, transparent);
+      mask-composite: intersect;
+      opacity: 0.95;
+    }
+    :root[data-visual-theme="nightreign"] .top-actions {
+      flex-basis: 100%;
+    }
+  }
+  @media (max-width: 880px) {
+    :root[data-visual-theme="nightreign"] body::after {
+      background-position-y: calc(30% - 30vh + 60px);
+      opacity: 0.7;
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    :root[data-visual-theme="nightreign"] .section {
+      backdrop-filter: none;
+      background: #10172c;
+    }
+  }
+  :root[data-visual-theme="nightreign"] .notice:empty {
+    display: none;
+  }
+
   :root[data-visual-theme="elysium"] {
     color-scheme: dark;
     --bg: transparent;
