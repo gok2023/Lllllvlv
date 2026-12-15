@@ -1,0 +1,69 @@
+{
+  "theme": "nightreign",
+  "format": 1,
+  "revision": 1,
+  "notes": "十幅角色插画随主页、侧栏和设置页切换。Windows v1.2.6 请先安装 P2 或更高补丁并重启。",
+  "backgrounds": {
+    "wylder": {
+      "name": "Wylder",
+      "file": "wylder.webp",
+      "sha256": "ff438f5a6bdc8f70414549c487871a84811ba9e2eee9bc8539960ad1bbeb7a8d",
+      "bytes": 3532614
+    },
+    "duchess": {
+      "name": "Duchess",
+      "file": "duchess.webp",
+      "sha256": "3cce713078a555740f201309d05c4f3c3f07e903f64c8991a48fc891fce07752",
+      "bytes": 3552640
+    },
+    "guardian": {
+      "name": "Guardian",
+      "file": "guardian.webp",
+      "sha256": "43e8db42cc802559b2ffd3c640ec15f3e51527db915efbe78ca0037699a1d55a",
+      "bytes": 3847536
+    },
+    "ironeye": {
+      "name": "Ironeye",
+      "file": "ironeye.webp",
+      "sha256": "dad6f604340950e9a21992ad8253f5feb8c1510704c88c8c7f56c4ef920047f7",
+      "bytes": 4031340
+    },
+    "raider": {
+      "name": "Raider",
+      "file": "raider.webp",
+      "sha256": "e959283bfbc9f112b3891e1953ef88934d122b506d322a7debef87b5d03ca075",
+      "bytes": 4141428
+    },
+    "executor": {
+      "name": "Executor",
+      "file": "executor.webp",
+      "sha256": "80ec789b8d51b3b7f0e9ee10560e27841efafb8b7c58b70dc659de8dab5c9834",
+      "bytes": 3918560
+    },
+    "recluse": {
+      "name": "Recluse",
+      "file": "recluse.webp",
+      "sha256": "9135aade1f69526c2ea9384a776bab0e4253e9ff3eb61dd773711d0440da2279",
+      "bytes": 3988166
+    },
+    "scholar": {
+      "name": "Scholar",
+      "file": "scholar.webp",
+      "sha256": "786f37c471a986e5c4dbe480bc89fb3e6a82cc2ddb29c69dddf38a5f9bea531f",
+      "bytes": 3862746
+    },
+    "undertaker": {
+      "name": "Undertaker",
+      "file": "undertaker.webp",
+      "sha256": "2a04e82d34ccf8472ad42014027ba6dfb5e7d3d5425c7de3cc1b11d08155e82b",
+      "bytes": 3797848
+    },
+    "revenant": {
+      "name": "Revenant",
+      "file": "revenant.webp",
+      "sha256": "7db1766c3a4ef64a81c40892d82d75a90ed46fa0e309cd95b7fb789a88cc86a2",
+      "bytes": 3740844
+    }
+  },
+  "signature": "VfTP9EMeGrATIN+1ust72bNzP05k5N6PJ7hIRtS7OYeuhq4dNhTVPtAkaVsRqEAH+N39H5Cx0LrtmNDknbIqDA=="
+}
