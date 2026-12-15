@@ -97,8 +97,7 @@
 
   :root[data-visual-theme="nightreign"] {
     color-scheme: dark;
-    background: radial-gradient(ellipse at 36% 24%, #253565, transparent 72%), #0a0f20;
-    background-attachment: fixed;
+    background: transparent;
     --bg: transparent;
     --panel: #121c37cc;
     --panel2: #1e2846f5;
@@ -123,6 +122,9 @@
   :root[data-visual-theme="nightreign"][data-appearance="dark"] {
     --panel: #0c142dce;
     --panel2: #19213af7;
+  }
+  :root[data-visual-theme="nightreign"] body::before {
+    mask-image: linear-gradient(90deg, transparent, black 100px);
   }
   /* Keep the painting and the glass in the same compositing context as the scrolling data. */
   :root[data-visual-theme="nightreign"] body::after {
@@ -204,8 +206,9 @@
       background-size: 100% auto;
       /* The printed heading ends at 12% of the 4:5 artwork, just above the crystals. */
       background-position: center 45%;
+      /* The frame clips up to 14.23% of the painting. Start beyond its bright border. */
       mask-image:
-        linear-gradient(90deg, transparent, black 15%, black 59%, transparent 94%),
+        linear-gradient(90deg, transparent 17%, black 24%, black 59%, transparent 94%),
         linear-gradient(transparent, black 5%, black 80%, transparent);
       mask-composite: intersect;
       opacity: 0.95;

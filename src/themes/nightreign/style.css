@@ -167,6 +167,8 @@
   }
   & .settings-layout[data-section="statistics"] {
     --nr-tone: var(--nr-ice);
+    /* One continuous wash behind the navigation and the transparent statistics frame. */
+    background: radial-gradient(ellipse at 42% 24%, #253565, transparent 72%), #0a0f20;
   }
   /* Art and controls share the area remaining after the navigation rail. */
   & .settings-layout:not([data-section="statistics"])::before {
@@ -306,10 +308,6 @@
   & .settings-sidebar {
     isolation: isolate;
     background: linear-gradient(90deg, #0b101ecc, transparent);
-  }
-  /* Match the light at the left edge of the separate statistics frame. */
-  & .settings-layout[data-section="statistics"] .settings-sidebar {
-    background: radial-gradient(ellipse 110% 75% at 100% 24%, #182343, transparent), #0a0f20;
   }
   @media (min-width: 1800px) {
     &:not([data-settings-collapsed="true"]) {
@@ -564,6 +562,7 @@
   }
   & .statistics-frame {
     padding: 0;
+    background: transparent;
   }
   & .statistics-frame iframe {
     background: transparent;
