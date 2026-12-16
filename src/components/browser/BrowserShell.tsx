@@ -28,6 +28,7 @@ import { useApp } from "../../runtime/context";
 import { settingsPaths, pageFromPath } from "../../routing";
 import { StatisticsFrame } from "../../pages/SettingsPages";
 import { nightreignArt, NightreignGallery } from "../../themes/nightreign/HomeLayout";
+import { useNightreignEntrance } from "../../themes/nightreign/motion";
 import { settingsDrafts } from "../../runtime/settings-drafts";
 
 export function BrowserShell() {
@@ -49,6 +50,8 @@ export function BrowserShell() {
   }, [page, pathname]);
   const [enjoyBackground, setEnjoyBackground] = useState(false);
   const nightreign = state.settings.visualTheme === "nightreign";
+  const shell = useRef<HTMLDivElement>(null);
+  useNightreignEntrance(shell, nightreign && page === "home" ? "home" : undefined);
   const portraits = state.nightreign?.installed?.backgrounds;
   const artwork = useMemo(
     () =>
@@ -124,6 +127,7 @@ export function BrowserShell() {
   return (
     <div
       className={`browser-shell flex h-screen flex-col overflow-hidden platform-${state.platform} ${state.fullscreen ? "fullscreen" : ""}`}
+      ref={shell}
       style={artwork}
       data-scene={nightreign ? page : undefined}
     >

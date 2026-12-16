@@ -133,9 +133,13 @@
     inset: 0 0 0 auto;
     width: 74%;
     /* Align the eyes (30% down the original painting) with the free space by the controls. */
+    transform-origin: right top;
     background: var(--nr-scholar, url("./themes/nightreign/scholar.webp")) 38% calc(30% - 30vh + 115px) /
       max(128%, 124vh) auto no-repeat;
-    mask-image: linear-gradient(90deg, transparent, #000 53%, #000b);
+    mask-image:
+      linear-gradient(90deg, transparent, #000 53%, #000b),
+      linear-gradient(black 90%, transparent);
+    mask-composite: intersect;
     opacity: 0.86;
     pointer-events: none;
     z-index: -1;
@@ -206,11 +210,11 @@
       background-size: 100% auto;
       /* The printed heading ends at 12% of the 4:5 artwork, just above the crystals. */
       background-position: center 45%;
+      transform-origin: 45% 25%;
       /* The frame clips up to 14.23% of the painting. Start beyond its bright border. */
       mask-image:
         linear-gradient(90deg, transparent 17%, black 24%, black 59%, transparent 94%),
         linear-gradient(transparent, black 5%, black 80%, transparent);
-      mask-composite: intersect;
       opacity: 0.95;
     }
     :root[data-visual-theme="nightreign"] .top-actions {

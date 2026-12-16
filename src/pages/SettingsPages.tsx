@@ -45,6 +45,7 @@ import { settingsPaths } from "../routing";
 import { showProductLinks } from "../shared/product-links";
 import { settingsDrafts } from "../runtime/settings-drafts";
 import { NightreignPortrait } from "../themes/nightreign/HomeLayout";
+import { useNightreignEntrance } from "../themes/nightreign/motion";
 
 const settingPages = [
   { id: "servers", icon: Globe2 },
@@ -74,13 +75,20 @@ export function SettingsLayout() {
   const { t } = useAppTranslation();
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
+  const layout = useRef<HTMLDivElement>(null);
+  const section = settingPages.find(({ id }) => pathname.startsWith(settingsPaths[id]))?.id;
+  useNightreignEntrance(
+    layout,
+    state.settings.visualTheme === "nightreign" && section !== "statistics" ? section : undefined,
+  );
   return (
     <div
+      ref={layout}
       className={cn(
         "settings-layout grid",
         pathname === settingsPaths.statistics ? "h-full min-h-0" : "min-h-full",
       )}
-      data-section={settingPages.find(({ id }) => pathname.startsWith(settingsPaths[id]))?.id}
+      data-section={section}
     >
       <aside className="settings-sidebar sticky top-0 flex h-[calc(100vh-88px)] min-w-0 flex-col overflow-x-clip py-6 max-[650px]:py-5">
         <div className="settings-sidebar-heading mb-6 flex items-center justify-end gap-1 mx-5 max-[650px]:mx-4">
@@ -493,6 +501,7 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
   const background = state.settings.visualBackground;
   const artwork = state.elysium?.installed?.backgrounds;
   const scholar = state.nightreign?.installed?.backgrounds.scholar.file;
+  useNightreignEntrance(frame, visible && theme === "nightreign" ? "statistics" : undefined);
   const syncVisualTheme = useCallback(() => {
     const selected = resolveVisualBackground(
       "elysium",
