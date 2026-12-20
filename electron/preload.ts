@@ -75,6 +75,7 @@ const api: DesktopAPI = {
   discoverPlayers: () => ipcRenderer.invoke("app:discover-players"),
   choosePlayer: (kind) => ipcRenderer.invoke("app:choose-player", kind),
   removePlayer: (id) => ipcRenderer.invoke("app:remove-player", id),
+  manageCinema: (action) => ipcRenderer.invoke("app:mpv-cinema", action),
   choosePlayerExecutable: () => ipcRenderer.invoke("app:choose-player-executable"),
   chooseStartupVideo: () => ipcRenderer.invoke("app:choose-startup-video"),
   setStartupVideo: (path) => ipcRenderer.invoke("app:set-startup-video", path),

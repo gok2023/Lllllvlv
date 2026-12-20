@@ -9,6 +9,8 @@ import type { AppState, PlayerKind, Platform, Player } from "../../shared/types"
 import type { MessageKey } from "../../shared/i18n";
 import type { RunAction, SettingsPatch } from "../../ui";
 import { PlayerIcon } from "../shared/IntegrationIcon";
+import { CinemaPlayer } from "./CinemaPlayer";
+import { cinemaPlayerId } from "../../shared/mpv-cinema";
 
 const playerOptions: {
   kind: PlayerKind;
@@ -55,11 +57,21 @@ export function PlayerSetup({
         value={state.settings.defaultPlayerId ?? ""}
         onValueChange={(defaultPlayerId) => update({ defaultPlayerId })}
       >
+        {state.cinema && (
+          <CinemaPlayer
+            cinema={state.cinema}
+            run={run}
+            selected={state.settings.defaultPlayerId === cinemaPlayerId}
+          />
+        )}
         {playerOptions
           .filter((option) => option.platforms.includes(state.platform))
           .flatMap((option) => {
             const installed = state.settings.players.filter(
-              (player) => player.kind === option.kind && player.executable.trim(),
+              (player) =>
+                player.kind === option.kind &&
+                player.executable.trim() &&
+                (!state.cinema || player.id !== cinemaPlayerId),
             );
             const choices = installed.length
               ? installed

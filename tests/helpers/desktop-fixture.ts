@@ -193,6 +193,7 @@ export function createDesktopFixture() {
     ),
     choosePlayer: vi.fn(async () => state),
     removePlayer: vi.fn(async () => state),
+    manageCinema: vi.fn(async () => {}),
     choosePlayerExecutable: vi.fn(async () => null),
     chooseStartupVideo: vi.fn(async () => null),
     setStartupVideo: vi.fn(async () => state),

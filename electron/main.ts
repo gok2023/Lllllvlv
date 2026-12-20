@@ -81,7 +81,14 @@ import {
   type MessageKey,
 } from "../src/shared/i18n";
 import { MediaProxy } from "./core/media-proxy";
-import type { AppState, AppPage, SettingsPage, Platform, Server } from "../src/shared/types";
+import type {
+  AppState,
+  AppPage,
+  SettingsPage,
+  Platform,
+  Player,
+  Server,
+} from "../src/shared/types";
 import { showProductLinks } from "../src/shared/product-links";
 import { redact } from "./core/redact";
 import { CredentialStore, credentialsSchema, credentialOriginMatches } from "./core/credentials";
@@ -91,6 +98,8 @@ import { applicationDirectories, openApplicationDirectory } from "./core/app-dir
 import { AppLifecycle } from "./core/app-lifecycle";
 import { UpdateManager } from "./core/updates";
 import { ArtworkUpdates } from "./core/artwork-updates";
+import { CinemaUpdates } from "./core/cinema-updates";
+import { cinemaActions, cinemaPlayerId } from "../src/shared/mpv-cinema";
 import { upgradeIssue } from "./core/windows-upgrade";
 import { WatchStatisticsStore, watchLinkSafeErrors } from "./core/watch-statistics";
 import { WatchStatisticsPathLocator } from "./core/watch-statistics-path";
@@ -601,6 +610,42 @@ const providers = new ProviderRegistry([embyProvider, jellyfinProvider, plexProv
 const servicePartition = (server: Server) =>
   server.providerId === "web" ? `persist:web-${server.id}` : providers.partition(server);
 const playback = new PlaybackManager();
+const cinema =
+  process.platform === "win32" && process.arch === "x64"
+    ? new CinemaUpdates(
+        userDataPath,
+        (url, init) => net.fetch(url, init),
+        publish,
+        registerCinema,
+        () =>
+          playback.state.playerName === "mpv Cinema" &&
+          !["idle", "error"].includes(playback.state.status),
+      )
+    : undefined;
+
+function cinemaPlayers(players: Player[], managed?: Player) {
+  const rest = players.filter((p) => p.id !== cinemaPlayerId);
+  return managed ? rest.concat(managed) : rest;
+}
+async function registerCinema(managed?: Player) {
+  const current = store.value;
+  const players = cinemaPlayers(current.players, managed);
+  const defaultPlayerId =
+    current.defaultPlayerId === cinemaPlayerId && !managed
+      ? players[0]?.id
+      : (current.defaultPlayerId ?? managed?.id);
+  if (
+    JSON.stringify(current.players) === JSON.stringify(players) &&
+    defaultPlayerId === current.defaultPlayerId
+  )
+    return;
+  await store.save({
+    ...current,
+    players,
+    defaultPlayerId,
+    playerScanCompleted: managed ? true : current.playerScanCompleted,
+  });
+}
 function locale() {
   return resolveLocale(store.value.language, app.getLocale());
 }
@@ -644,6 +689,7 @@ let updates: UpdateManager | undefined;
 let updateTimer: ReturnType<typeof setInterval> | undefined;
 const lifecycle = new AppLifecycle(async () => {
   clearInterval(updateTimer);
+  const cinemaShutdown = cinema?.shutdown();
   try {
     await playback.flush();
   } catch (error) {
@@ -654,6 +700,7 @@ const lifecycle = new AppLifecycle(async () => {
   } catch (error) {
     log(`Media proxy shutdown failed: ${String(error)}`);
   }
+  await cinemaShutdown;
 });
 const popupReadiness = new Map<number, { promise: Promise<void>; resolve(): void }>();
 function waitForPopupRenderer(panel: BrowserWindow): Promise<void> {
@@ -716,6 +763,7 @@ function state(): AppState {
     platform: process.platform as Platform,
     version: hotfix?.revision ? `${app.getVersion()} · P${hotfix.revision}` : app.getVersion(),
     updates: updates?.state ?? { status: "idle" },
+    cinema: cinema?.state,
     elysium: artwork.elysium.state,
     nightreign: artwork.nightreign.state,
     hotfix: hotfix && {
@@ -805,7 +853,8 @@ async function scan() {
   return scanning;
 }
 async function performScan() {
-  const players = await discoverPlayers(process.platform as Platform, store.value.players);
+  const discovered = await discoverPlayers(process.platform as Platform, store.value.players);
+  const players = cinema ? cinemaPlayers(discovered, cinema.player) : discovered;
   const defaultPlayerId = players.some((p) => p.id === store.value.defaultPlayerId)
     ? store.value.defaultPlayerId
     : players[0]?.id;
@@ -1844,6 +1893,15 @@ function setupIPC() {
     window.show();
     window.focus();
   });
+  handle("app:mpv-cinema", async (input) => {
+    const action = z.enum(cinemaActions).parse(input);
+    if (!cinema || lifecycle.isQuitting) throw new UserFacingError("invalidInput");
+    if (action === "folder") {
+      if (await shell.openPath(cinema.root)) throw new UserFacingError("actionFailed");
+      return;
+    }
+    await cinema.manage(action);
+  });
   handle("app:discover-players", async () => {
     await scan();
     return state();
@@ -1858,7 +1916,12 @@ function setupIPC() {
         : {}),
     });
     if (!result.canceled && result.filePaths[0]) {
-      const player = manualPlayer(kind, result.filePaths[0]);
+      const chosen = manualPlayer(kind, result.filePaths[0]);
+      const managed = cinema?.player;
+      const player =
+        managed && managed.executable.toLowerCase() === chosen.executable.toLowerCase()
+          ? managed
+          : chosen;
       await access(
         player.executable,
         process.platform === "win32" ? constants.F_OK : constants.X_OK,
@@ -1874,6 +1937,7 @@ function setupIPC() {
     return state();
   });
   handle("app:remove-player", async (input) => {
+    if (cinema && input === cinemaPlayerId) throw new UserFacingError("invalidInput");
     await store.removePlayer(z.string().min(1).parse(input));
     publish();
     return state();
@@ -2015,6 +2079,7 @@ function setupIPC() {
   handle("app:migrate-data-directory", async (target) => {
     if (process.platform !== "win32" || isolatedUserData || typeof target !== "string")
       throw new Error("此运行环境不支持迁移数据目录");
+    if (cinema?.busy) throw new UserFacingError("cinemaMigrationBusy");
     userDataLocation.prepare(userDataPath, target);
     await lifecycle.prepareToQuit();
     app.relaunch();
@@ -2462,7 +2527,10 @@ async function setupUpdates() {
   if (!reason) {
     const checkAutomatically = () => {
       const mode = store.value.updateMode;
-      if (!lifecycle.isQuitting && mode !== "manual") void updates?.check(mode === "auto");
+      if (!lifecycle.isQuitting && mode !== "manual") {
+        void updates?.check(mode === "auto");
+        void cinema?.refresh();
+      }
     };
     checkAutomatically();
     updateTimer = setInterval(checkAutomatically, 6 * 60 * 60 * 1000);
@@ -2476,6 +2544,7 @@ app.on("web-contents-created", (_event, contents) => {
 void app.whenReady().then(async () => {
   if (!instance.primary) return;
   await store.load();
+  await cinema?.load();
   protocol.handle("elysium-art", (request) => {
     const host = new URL(request.url).host;
     if (host !== "elysium" && host !== "nightreign") return new Response(null, { status: 404 });

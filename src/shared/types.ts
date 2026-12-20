@@ -197,7 +197,7 @@ export type DownloadableTheme = "elysium" | "nightreign";
 export interface ThemeUpdateState<Art = import("./visual-themes").BackgroundPreset> {
   status: "idle" | "checking" | "available" | "current" | "downloading" | "error";
   installed?: { revision: number; notes: string; backgrounds: Record<string, Art> };
-  available?: {revision: number; notes: string; bytes: number};
+  available?: { revision: number; notes: string; bytes: number };
   percent?: number;
 }
 export interface AppState {
@@ -207,6 +207,7 @@ export interface AppState {
   platform: Platform;
   version: string;
   updates: UpdateState;
+  cinema?: import("./mpv-cinema").CinemaState;
   elysium?: ThemeUpdateState;
   nightreign?: ThemeUpdateState<{ file: string; name: string }>;
   hotfix?: {
@@ -298,7 +299,10 @@ export interface DesktopAPI {
   ): Promise<import("./watch-statistics").WatchIdentityDecisionPreview>;
   decideWatchIdentity(
     this: void,
-    input: { decision: import("./watch-statistics").WatchIdentityDecisionInput; previewToken: string },
+    input: {
+      decision: import("./watch-statistics").WatchIdentityDecisionInput;
+      previewToken: string;
+    },
   ): Promise<import("./watch-statistics").WatchStatisticsSnapshot>;
   reviewWatchStatistics(
     this: void,
@@ -373,6 +377,7 @@ export interface DesktopAPI {
   discoverPlayers(this: void): Promise<AppState>;
   choosePlayer(this: void, kind: PlayerKind): Promise<AppState>;
   removePlayer(this: void, id: string): Promise<AppState>;
+  manageCinema(this: void, action: import("./mpv-cinema").CinemaAction): Promise<void>;
   choosePlayerExecutable(this: void): Promise<string | null>;
   chooseStartupVideo(this: void): Promise<AppState | null>;
   setStartupVideo(this: void, path: string): Promise<AppState>;
