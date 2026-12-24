@@ -4,12 +4,18 @@ import { useApp } from "../../runtime/context";
 import { useAppTranslation } from "../../i18n";
 import { Button } from "../ui/button";
 import { OptionSelect } from "../shared/OptionSelect";
-import { visualThemes } from "../../shared/visual-themes";
+import {
+  backgroundsForTheme,
+  isStrandingScene,
+  resolveVisualBackground,
+  visualThemes,
+} from "../../shared/visual-themes";
 import type { DownloadableTheme } from "../../shared/types";
 
 export function ThemeUpdates() {
   return (
     <div className="divide-y">
+      <ThemePack theme="death-stranding" />
       <ThemePack theme="nightreign" />
       <ThemePack theme="elysium" />
     </div>
@@ -19,13 +25,19 @@ export function ThemeUpdates() {
 function ThemePack({ theme }: { theme: DownloadableTheme }) {
   const { state, run, update } = useApp();
   const { t } = useAppTranslation();
-  const [selection, select] = useState(state.settings.visualBackground);
+  const selected = resolveVisualBackground(theme, state.settings.visualBackground);
+  const [selection, select] = useState(selected ?? "");
+  const backgrounds = backgroundsForTheme(theme);
   const { installed, available, status, percent } = state[theme] ?? { status: "idle" };
   const busy = status === "checking" || status === "downloading";
-  const active =
-    state.settings.visualTheme === theme &&
-    (theme === "nightreign" || state.settings.visualBackground === selection);
+  const active = state.settings.visualTheme === theme && (!backgrounds || selected === selection);
   const preview = installed?.backgrounds[theme === "nightreign" ? "scholar" : selection];
+  const description =
+    theme === "death-stranding"
+      ? "strandingDescription"
+      : theme === "nightreign"
+        ? "nightreignDescription"
+        : "themeDescription";
   const message =
     status === "error"
       ? t("themeFailed")
@@ -42,13 +54,13 @@ function ThemePack({ theme }: { theme: DownloadableTheme }) {
               ? t("themeCurrent")
               : installed
                 ? t("themeLocal")
-                : t(theme === "nightreign" ? "nightreignDescription" : "themeDescription");
+                : t(description);
   return (
     <div className="py-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1 basis-60">
           <h3>
-            {visualThemes[theme].name}
+            {theme === "death-stranding" ? t(theme) : visualThemes[theme].name}
             {installed && ` · T${installed.revision}`}
           </h3>
           <p
@@ -107,17 +119,19 @@ function ThemePack({ theme }: { theme: DownloadableTheme }) {
                 : "aspect-video w-48 rounded-md object-cover"
             }
             src={preview.file}
-            alt={preview.name}
+            alt={isStrandingScene(selection) ? t(selection) : preview.name}
           />
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-            {theme === "elysium" && (
+            {backgrounds && (
               <OptionSelect
                 label={t("visualBackground")}
                 value={selection}
                 onValueChange={select}
-                options={Object.entries(installed.backgrounds).map(([value, art]) => ({
+                options={Object.entries(backgrounds).map(([value, art]) => ({
                   value,
-                  label: art.name,
+                  label: isStrandingScene(value)
+                    ? t(value)
+                    : (installed.backgrounds[value]?.name ?? art.name),
                 }))}
               />
             )}
@@ -126,7 +140,7 @@ function ThemePack({ theme }: { theme: DownloadableTheme }) {
               disabled={active}
               onClick={() =>
                 update(
-                  theme === "elysium"
+                  backgrounds
                     ? { visualTheme: theme, visualBackground: selection }
                     : { visualTheme: theme },
                 )

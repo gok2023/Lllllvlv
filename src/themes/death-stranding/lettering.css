@@ -1,0 +1,74 @@
+/* The OpenType alternatives change the optical weight and the length of the
+   terminals, without splitting visible labels or changing their hit areas. */
+:root[data-visual-theme="death-stranding"] {
+  --ds-display: "Lllllvlv Strands", "Noto Sans SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+
+  & .ds-heading > h1,
+  & .ds-wordmark,
+  & .ds-services section > h2,
+  & .ds-stations > footer > button:first-child,
+  & .settings-sidebar-heading > h1,
+  & .settings-sidebar nav .settings-sidebar-label,
+  & .settings-layout > div > section > div:first-child > h2,
+  & .setup-guide h1,
+  & #root:not(:has(.browser-shell)) header > :is(h1, h2) {
+    font-family: var(--ds-display);
+    font-synthesis: none;
+    font-weight: 400;
+    text-rendering: geometricPrecision;
+  }
+  /* Chromium uses its screen subpixel rendering when titles sit on a solid
+     background. Keep the narrow terminals neutral against the dark panel. */
+  &:not([data-settings-collapsed="true"]) .settings-sidebar :is(h1, nav .settings-sidebar-label),
+  & .settings-layout > div > section > div:first-child > h2 {
+    opacity: 0.995;
+  }
+  & .ds-heading > h1 {
+    font-feature-settings: "ss01";
+  }
+  & .ds-services section:not(:has(article)) > p {
+    margin-top: 14px;
+  }
+  & .ds-wordmark {
+    font-feature-settings: "ss06";
+  }
+  &:is([data-visual-background="ds-path"], [data-visual-background="ds-rest"]) .ds-home {
+    padding-top: clamp(27px, 7vh, 132px);
+  }
+  & .settings-sidebar-heading h1,
+  & .settings-layout > div > section > div:first-child > h2,
+  & .setup-guide h1 {
+    font-feature-settings: "ss02";
+    letter-spacing: 0.17em;
+  }
+  & .ds-services section > h2,
+  & .ds-stations > footer > button:first-child,
+  & #root:not(:has(.browser-shell)) header > :is(h1, h2) {
+    font-feature-settings: "ss03";
+    letter-spacing: 0.14em;
+  }
+  & .settings-sidebar nav .settings-sidebar-label {
+    font-feature-settings: "ss04";
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    line-height: 19.5px;
+  }
+  &
+    .settings-sidebar
+    nav
+    button:is([aria-current], :focus-visible, :hover)
+    .settings-sidebar-label {
+    font-feature-settings: "ss05";
+  }
+  &:not([data-settings-collapsed="true"]) .settings-sidebar :is(h1, nav .settings-sidebar-label) {
+    overflow: visible;
+  }
+  @media (max-height: 680px) {
+    &:is([data-visual-background="ds-path"], [data-visual-background="ds-rest"]) .ds-home {
+      padding-block: 17px 14px;
+    }
+    & .ds-wordmark {
+      font-size: 11px;
+    }
+  }
+}

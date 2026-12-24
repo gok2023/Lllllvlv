@@ -4,7 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { AppContext, useDesktopActions, useRuntime } from "./runtime/context";
 import { useAppTranslation } from "./i18n";
-import { resolveVisualTheme, resolveVisualBackground, visualThemes } from "./shared/visual-themes";
+import {
+  resolveVisualTheme,
+  resolveVisualBackground,
+  backgroundsForTheme,
+} from "./shared/visual-themes";
 
 export function App() {
   const runtime = useRuntime();
@@ -16,6 +20,21 @@ export function App() {
   const theme = state?.settings.theme ?? "system";
   const visualTheme = resolveVisualTheme(state?.settings.visualTheme);
   const artwork = state?.elysium?.installed?.backgrounds;
+  const stranding = state?.["death-stranding"]?.installed?.backgrounds;
+  const font = visualTheme === "death-stranding" ? stranding?.strands.file : undefined;
+  useEffect(() => {
+    if (!font) return;
+    const face = new FontFace("Lllllvlv Strands", `url("${font}")`, {
+      display: "swap",
+      ascentOverride: "100%",
+      descentOverride: "20%",
+      lineGapOverride: "0%",
+    });
+    document.fonts.add(face);
+    return () => {
+      document.fonts.delete(face);
+    };
+  }, [font]);
   const pathname = useLocation({ select: (location) => location.pathname });
   const { clearError } = actions;
   useEffect(() => clearError(), [pathname, clearError]);
@@ -34,20 +53,23 @@ export function App() {
       "foreground",
       "muted-foreground",
     ];
-    const themeDefinition = visualThemes[visualTheme];
+    const backgrounds = backgroundsForTheme(visualTheme);
     const id = resolveVisualBackground(visualTheme, state?.settings.visualBackground);
+    if (id && (visualTheme !== "death-stranding" || stranding?.[id]))
+      root.dataset.visualBackground = id;
+    else delete root.dataset.visualBackground;
     const preset =
-      id && "backgrounds" in themeDefinition
-        ? ((visualTheme === "elysium" ? artwork?.[id] : undefined) ??
-          themeDefinition.backgrounds[id as keyof typeof themeDefinition.backgrounds])
+      id && backgrounds
+        ? ((visualTheme === "elysium" ? artwork?.[id] : undefined) ?? backgrounds[id])
         : undefined;
-    if (!preset) {
+    if (!id || !preset) {
       keys.forEach((key) => root.style.removeProperty(`--theme-background-${key}`));
       return;
     }
+    const file = visualTheme === "death-stranding" ? stranding?.[id]?.file : preset.file;
     root.style.setProperty(
       "--theme-background-image",
-      `url("${new URL(preset.file, document.baseURI).href}")`,
+      file ? `url("${new URL(file, document.baseURI).href}")` : "none",
     );
     root.style.setProperty("--theme-background-position", preset.position);
     root.style.setProperty("--theme-background-art-tint", preset.artTint);
@@ -56,7 +78,7 @@ export function App() {
     root.style.setProperty("--theme-background-mask", preset.mask);
     root.style.setProperty("--theme-background-foreground", preset.foreground);
     root.style.setProperty("--theme-background-muted-foreground", preset.mutedForeground);
-  }, [visualTheme, state?.settings.visualBackground, artwork]);
+  }, [visualTheme, state?.settings.visualBackground, artwork, stranding]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");

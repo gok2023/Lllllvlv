@@ -3,6 +3,7 @@ import { resolveVisualTheme, type VisualThemeId } from "../shared/visual-themes"
 import { SlateHomeTitle } from "./slate/HomeTitle";
 import { ElysiumHomeLayout } from "./elysium/HomeLayout";
 import { NightreignHomeLayout } from "./nightreign/HomeLayout";
+import { StrandingHomeLayout } from "./death-stranding/HomeLayout";
 
 export interface ThemeSlots {
   HomeTitle?: ({ children }: { children: ReactNode }) => ReactNode;
@@ -25,6 +26,7 @@ const slots: Partial<Record<VisualThemeId, ThemeSlots>> = {
   slate: { HomeTitle: SlateHomeTitle },
   elysium: { HomeLayout: ElysiumHomeLayout },
   nightreign: { HomeLayout: NightreignHomeLayout },
+  "death-stranding": { HomeLayout: StrandingHomeLayout },
 };
 
 export function HomeLayout({

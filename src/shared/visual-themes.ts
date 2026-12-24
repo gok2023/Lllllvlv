@@ -94,6 +94,55 @@ export const elysiumBackgrounds = {
     mutedForeground: "#d6d5c9",
   },
 } as const satisfies Record<string, BackgroundPreset>;
+function strandingScene(
+  name: string,
+  file: string,
+  position: string,
+  right = false,
+): BackgroundPreset {
+  return {
+    name,
+    file,
+    position,
+    artTint: "#091820",
+    contentTint: "#0c202ae6",
+    controlTint: "#132f3b",
+    mask: right
+      ? "linear-gradient(270deg, #071721f5, #081b26c4 31%, transparent 54%)"
+      : "linear-gradient(90deg, #071721f5, #081b26b3 29%, transparent 54%)",
+    foreground: "#edf8fa",
+    mutedForeground: "#c0d5dc",
+  };
+}
+
+const strandingBackgrounds = {
+  "ds-snow": strandingScene("Snowfield · Traces", "snow.png", "32% 50%", true),
+  "ds-hall": strandingScene("Afterimage", "hall.png", "33% 50%"),
+  "ds-beach": strandingScene("The Beach", "beach.png", "34% 50%"),
+  "ds-path": strandingScene("Path", "path.jpg", "76% 50%"),
+  "ds-rest": strandingScene("Shelter", "shelter.jpg", "22% 50%", true),
+};
+
+// Only the five scenes are selectable. The signed pack also supplies fixed page art
+// and the licensed display face, none of which are bundled in the installer.
+export const strandingAssets: Record<string, { name: string; file: string }> = {
+  ...Object.fromEntries(
+    Object.entries(strandingBackgrounds).map(([id, { name, file }]) => [id, { name, file }]),
+  ),
+  fragile: { name: "Fragile", file: "fragile.jpg" },
+  sam: { name: "Sam", file: "sam.jpg" },
+  fog: { name: "Fog", file: "fog.jpg" },
+  cliff: { name: "Cliff", file: "cliff.jpg" },
+  higgs: { name: "Higgs", file: "higgs.jpg" },
+  connection: { name: "Connection", file: "connection.jpg" },
+  strands: { name: "Lllllvlv Strands", file: "Lllllvlv-Strands.woff2" },
+  license: { name: "SIL Open Font License 1.1", file: "Lllllvlv-Strands-OFL.txt" },
+};
+
+export function isStrandingScene(id: string): id is keyof typeof strandingBackgrounds {
+  return Object.hasOwn(strandingBackgrounds, id);
+}
+
 export const visualThemes = {
   original: {
     name: "Original",
@@ -124,6 +173,15 @@ export const visualThemes = {
       light: { background: "#121729", card: "#1d2540", tab: "#202530", symbol: "#eef0f4" },
       dark: { background: "#0b0e1c", card: "#161d33", tab: "#161a22", symbol: "#eef0f4" },
     },
+  },
+  "death-stranding": {
+    name: "Death Stranding",
+    native: {
+      light: { background: "#12222a", card: "#1b313b", tab: "#19282f", symbol: "#eaf7f8" },
+      dark: { background: "#09141b", card: "#14232c", tab: "#0c141a", symbol: "#eaf7f8" },
+    },
+    backgrounds: strandingBackgrounds,
+    defaultBackground: "ds-snow",
   },
 } as const satisfies Record<string, VisualThemeDefinition>;
 

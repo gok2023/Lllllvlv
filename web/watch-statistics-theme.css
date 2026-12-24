@@ -95,6 +95,90 @@
     --dialog-shadow: #0b1220a6;
   }
 
+  :root[data-visual-theme="death-stranding"] {
+    color-scheme: dark;
+    background: transparent;
+    --bg: transparent;
+    --panel: #101f2be6;
+    --panel2: #172c38f5;
+    --line: #8cb6c744;
+    --line2: #a2c9d785;
+    --text: #ecf7fa;
+    --sub: #d1e1e8;
+    --muted: #bacfd7;
+    --accent: #88e3f0;
+    --on-accent: #071c27;
+    --selected: #254956;
+    --hover: #223d48;
+    --red: #ffb5ae;
+    --dialog: #132631;
+    --scrim: #07131bc9;
+    --heading-tracking: 0.07em;
+    --heading-weight: 450;
+    --radius: 4px;
+  }
+  :root[data-visual-theme="death-stranding"] body::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: -1;
+    width: min(72%, 96vh);
+    height: min(100%, 56vw);
+    pointer-events: none;
+    background: var(--ds-cliff, none) left calc(32% - 14vh + 70px) / 103.5% auto no-repeat;
+    mask-image:
+      linear-gradient(90deg, transparent, black 42%), linear-gradient(black 30%, transparent 95%);
+    mask-composite: intersect;
+  }
+  :root[data-visual-theme="death-stranding"] main {
+    padding-inline: clamp(16px, 3vw, 60px);
+  }
+  :root[data-visual-theme="death-stranding"] .top {
+    padding: 12px 0 20px;
+    min-height: clamp(173px, 28vh, 315px);
+    align-content: center;
+    gap: 18px;
+  }
+  :root[data-visual-theme="death-stranding"] .identity {
+    flex-basis: 100%;
+    text-shadow: 0 1px 4px #03090d;
+  }
+  :root[data-visual-theme="death-stranding"] :is(.identity .name, .section-title h2) {
+    font-family: "Lllllvlv Strands", var(--font-body);
+    font-feature-settings: "ss02";
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    text-rendering: geometricPrecision;
+  }
+  :root[data-visual-theme="death-stranding"] .identity .subtitle {
+    margin-top: 14px;
+  }
+  :root[data-visual-theme="death-stranding"] .section-title h2 {
+    font-feature-settings: "ss03";
+    letter-spacing: 0.1em;
+  }
+  :root[data-visual-theme="death-stranding"] .top-actions {
+    flex-basis: min(100%, 430px);
+    margin-right: auto;
+  }
+  :root[data-visual-theme="death-stranding"] :is(.seg, .soft-btn) {
+    background-color: var(--panel2);
+  }
+  :root[data-visual-theme="death-stranding"] .section {
+    background: #0c1b23dc;
+    padding-inline: clamp(10px, 1.6vw, 24px);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--line);
+  }
+  :root[data-visual-theme="death-stranding"] .notice:empty {
+    display: none;
+  }
+  @media (width < 760px) {
+    :root[data-visual-theme="death-stranding"] body::after {
+      width: 56%;
+      background-position: left top;
+    }
+  }
   :root[data-visual-theme="nightreign"] {
     color-scheme: dark;
     background: transparent;
@@ -134,11 +218,10 @@
     width: 74%;
     /* Align the eyes (30% down the original painting) with the free space by the controls. */
     transform-origin: right top;
-    background: var(--nr-scholar, url("./themes/nightreign/scholar.webp")) 38% calc(30% - 30vh + 115px) /
-      max(128%, 124vh) auto no-repeat;
+    background: var(--nr-scholar, url("./themes/nightreign/scholar.webp")) 38%
+      calc(30% - 30vh + 115px) / max(128%, 124vh) auto no-repeat;
     mask-image:
-      linear-gradient(90deg, transparent, #000 53%, #000b),
-      linear-gradient(black 90%, transparent);
+      linear-gradient(90deg, transparent, #000 53%, #000b), linear-gradient(black 90%, transparent);
     mask-composite: intersect;
     opacity: 0.86;
     pointer-events: none;

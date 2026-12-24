@@ -1,13 +1,14 @@
 import { createHash, verify } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { net } from "electron";
 import { pem } from "../hotfix-key.json";
 import {
   elysiumBackgrounds,
   nightreignPortraits,
+  strandingAssets,
   type BackgroundPreset,
 } from "../../src/shared/visual-themes";
 import type { DownloadableTheme, ThemeUpdateState } from "../../src/shared/types";
@@ -31,6 +32,8 @@ function parse<T extends DownloadableTheme>(theme: T, text: string): Pack<T> {
   if (
     pack.theme !== theme ||
     pack.format !== 1 ||
+    !Number.isSafeInteger(pack.revision) ||
+    pack.revision < 1 ||
     !verify(
       null,
       Buffer.from("Lllllvlv/theme/v1\n" + JSON.stringify(pack)),
@@ -39,11 +42,25 @@ function parse<T extends DownloadableTheme>(theme: T, text: string): Pack<T> {
     )
   )
     throw new Error("Invalid theme manifest");
-  const ids = theme === "elysium" ? Object.keys(elysiumBackgrounds) : nightreignPortraits;
+  const ids =
+    theme === "elysium"
+      ? Object.keys(elysiumBackgrounds)
+      : theme === "nightreign"
+        ? nightreignPortraits
+        : Object.keys(strandingAssets);
   if (Object.keys(pack.backgrounds).length !== ids.length)
     throw new Error("Unexpected artwork count");
   for (const id of ids) {
-    if (!/^[a-f0-9]{64}$/.test(pack.backgrounds[id]?.sha256)) throw new Error("Missing artwork");
+    const art = pack.backgrounds[id];
+    if (
+      !art ||
+      !/^[a-f0-9]{64}$/.test(art.sha256) ||
+      !Number.isSafeInteger(art.bytes) ||
+      art.bytes < 1
+    )
+      throw new Error("Invalid artwork");
+    if (theme === "death-stranding" && art.file !== strandingAssets[id].file)
+      throw new Error("Unexpected theme asset");
   }
   return data;
 }
@@ -64,19 +81,21 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
   private active?: Pack<T>;
 
   private readonly folder: string;
-  private readonly extension: string;
   constructor(
     private readonly theme: T,
     root: string,
     private readonly publish: () => void,
   ) {
     this.folder = join(root, theme);
-    this.extension = theme === "elysium" ? ".png" : ".webp";
     this.manifest = join(this.folder, "installed.json");
     if (existsSync(this.manifest)) {
       try {
         const pack = parse(theme, readFileSync(this.manifest, "utf8"));
-        if (Object.values(pack.backgrounds).every((art) => existsSync(this.image(art.sha256))))
+        if (
+          Object.values(pack.backgrounds).every((art) =>
+            existsSync(join(this.folder, this.filename(art))),
+          )
+        )
           this.activate(pack);
       } catch {
         /* Fall back to the bundled presets until the next download. */
@@ -84,8 +103,10 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
     }
   }
 
-  private image(hash: string) {
-    return join(this.folder, hash + this.extension);
+  private filename(art: { sha256: string; file: string }) {
+    const ext =
+      this.theme === "elysium" ? ".png" : this.theme === "nightreign" ? ".webp" : extname(art.file);
+    return art.sha256 + ext;
   }
 
   private activate(pack: Pack<T>) {
@@ -93,7 +114,7 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
     const backgrounds = Object.fromEntries(
       Object.entries(pack.backgrounds).map(([id, art]) => [
         id,
-        { ...art, file: "elysium-art://" + this.theme + "/" + art.sha256 + this.extension },
+        { ...art, file: "elysium-art://" + this.theme + "/" + this.filename(art) },
       ]),
     );
     this.state.installed = { revision: pack.revision, notes: pack.notes, backgrounds };
@@ -102,16 +123,24 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
   serve(request: Request) {
     const url = new URL(request.url);
     const art = Object.values(this.active?.backgrounds ?? {}).find(
-      (item) => url.pathname === "/" + item.sha256 + this.extension,
+      (item) => url.pathname === "/" + this.filename(item),
     );
     if (url.host !== this.theme || !art) return new Response(null, { status: 404 });
-    return net.fetch(pathToFileURL(this.image(art.sha256)).href);
+    const path = join(this.folder, this.filename(art));
+    if (this.theme === "death-stranding" && art.file === strandingAssets.strands.file)
+      return readFile(path).then(
+        (data) =>
+          new Response(new Uint8Array(data), {
+            headers: { "Content-Type": "font/woff2", "Access-Control-Allow-Origin": "*" },
+          }),
+      );
+    return net.fetch(pathToFileURL(path).href);
   }
 
   private async missing(pack: Pack<T>) {
     const files = [];
     for (const art of Object.values(pack.backgrounds)) {
-      const path = this.image(art.sha256);
+      const path = join(this.folder, this.filename(art));
       if (
         !existsSync(path) ||
         createHash("sha256")
@@ -169,7 +198,7 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
     this.state.available!.bytes = total;
     let received = 0;
     for (const art of files) {
-      const path = this.image(art.sha256);
+      const path = join(this.folder, this.filename(art));
       const response = await fetchAsset(
         this.theme,
         "images/" + art.sha256 + "/" + encodeURIComponent(art.file),
@@ -179,6 +208,7 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
+        if (received + value.length > total) throw new Error("Unexpected theme size");
         chunks.push(value);
         received += value.length;
         const percent = Math.min(99, Math.floor((received * 100) / Math.max(total, 1)));

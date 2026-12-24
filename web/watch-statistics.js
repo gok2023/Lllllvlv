@@ -5,19 +5,50 @@
     let nextId = 0;
     const instance = crypto.randomUUID();
     const pending = new Map();
+    let activeFont;
+    let fontUrl;
     window.addEventListener("message", (event) => {
       if (event.source !== window.parent || event.data?.channel !== "watch-statistics") return;
       if (event.data.event === "visual-theme") {
         const { theme, appearance, colors } = event.data;
-        if (!["original", "slate", "elysium", "nightreign"].includes(theme)) return;
+        if (!["original", "slate", "elysium", "nightreign", "death-stranding"].includes(theme))
+          return;
         if (appearance !== "light" && appearance !== "dark") return;
         const root = document.documentElement;
         root.dataset.visualTheme = theme;
         root.dataset.appearance = appearance;
         const { scholar } = event.data;
-        if (theme === "nightreign" && /^elysium-art:\/\/nightreign\/[a-f0-9]{64}\.webp$/.test(scholar))
+        if (
+          theme === "nightreign" &&
+          /^elysium-art:\/\/nightreign\/[a-f0-9]{64}\.webp$/.test(scholar)
+        )
           root.style.setProperty("--nr-scholar", 'url("' + scholar + '")');
         else root.style.removeProperty("--nr-scholar");
+        const { cliff, strands } = event.data;
+        if (
+          theme === "death-stranding" &&
+          /^elysium-art:\/\/death-stranding\/[a-f0-9]{64}\.jpg$/.test(cliff)
+        )
+          root.style.setProperty("--ds-cliff", 'url("' + cliff + '")');
+        else root.style.removeProperty("--ds-cliff");
+        const nextFont =
+          theme === "death-stranding" &&
+          /^elysium-art:\/\/death-stranding\/[a-f0-9]{64}\.woff2$/.test(strands)
+            ? strands
+            : undefined;
+        if (fontUrl !== nextFont) {
+          if (activeFont) document.fonts.delete(activeFont);
+          fontUrl = nextFont;
+          if (nextFont) {
+            activeFont = new FontFace("Lllllvlv Strands", 'url("' + nextFont + '")', {
+              display: "swap",
+              ascentOverride: "100%",
+              descentOverride: "20%",
+              lineGapOverride: "0%",
+            });
+            document.fonts.add(activeFont);
+          }
+        }
         const allowed = {
           contentTint: "--elysium-content",
           controlTint: "--elysium-control",

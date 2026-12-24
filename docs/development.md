@@ -2,7 +2,7 @@
 
 ## 环境与源码运行
 
-Elysium 画作通过独立的 `themes` 分支提供。使用「设置 → 关于 → 主题更新」获取，或按 [Elysium 设计与发布](elysium.md) 准备本地原图。
+Elysium、Nightreign 和 Death Stranding 的画作通过独立的 `themes` 分支提供。使用「设置 → 关于 → 主题更新」获取。素材准备和签名发布见 [Elysium 设计与发布](elysium.md) 及[视觉主题](themes.md)。
 
 源码、资源与工具的目录归属见 [架构文档](architecture.md#源码与资源归属)。
 

@@ -1,0 +1,437 @@
+@import "./settings.css";
+@import "./lettering.css";
+
+:root[data-visual-theme="death-stranding"] {
+  color-scheme: dark;
+  --background: #12222a;
+  --card: #1b313b;
+  --foreground: #eaf5f7;
+  --tab-strip: #19282f;
+  --toolbar: #203138;
+  --address: #102129;
+  --muted: #2b404b;
+  --muted-foreground: #b4cbd3;
+  --secondary: #223f4c;
+  --accent: #244551;
+  --primary: #88e3f0;
+  --primary-foreground: #08202a;
+  --destructive: #ffb0a4;
+  --border: #acdae135;
+  --input: #7798a4;
+  --theme-title-size: 25px;
+  --theme-subtitle-size: 21px;
+  --theme-body-size: 14px;
+  --theme-card-shadow: 0 5px 30px #020a122e;
+  --ds-amber: #ffd093;
+  --ds-pencil: #c4e0e7;
+  --radius: 4px;
+  &.dark {
+    --background: #09141b;
+    --card: #14232c;
+    --tab-strip: #0c141a;
+    --toolbar: #142027;
+    --address: #0a141a;
+    --muted: #1d333e;
+    --accent: #203b48;
+    --secondary: #182f39;
+  }
+  & :is(h1, h2) {
+    font-weight: 450;
+    letter-spacing: 0.08em;
+  }
+  & :is(button, [role="button"], [role="combobox"], a):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+  & .browser-shell {
+    isolation: isolate;
+    position: relative;
+    background: var(--background);
+  }
+  & .browser-chrome {
+    --muted-foreground: #b4c1c7;
+    --border: #abb9be27;
+    --accent: #ffffff13;
+    --foreground: #edf4f6;
+    background: var(--tab-strip);
+    z-index: 3;
+  }
+  & .browser-tab {
+    border-radius: 5px 5px 0 0;
+  }
+  & .browser-tab::before {
+    background: #ffffff0e;
+    border-radius: 4px;
+  }
+  & .browser-tab.active::after {
+    inset: auto 12px 0;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      var(--primary) 0 12px,
+      transparent 12px 15px,
+      #70c9d799 15px,
+      transparent
+    );
+  }
+  & .address-bar {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+  & .address-bar:focus-within {
+    border-color: var(--primary);
+  }
+  & .elysium-enjoy-trigger {
+    position: absolute;
+    top: 106px;
+    right: 20px;
+    z-index: 2;
+    border: 1px solid var(--border);
+    background: #07192380;
+    color: #def7fc;
+  }
+  & .elysium-enjoy-trigger:hover {
+    background: var(--card);
+  }
+  & .elysium-enjoy-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #030609;
+    cursor: pointer;
+  }
+  /* When the whole viewport is the close target, leave the letterbox clean. */
+  & .elysium-enjoy-overlay:focus-visible,
+  & .ds-full-art:popover-open:focus-visible {
+    outline-color: transparent;
+  }
+  & .ds-full-scene {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    & img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    & img:not([hidden]) + span {
+      display: none;
+    }
+  }
+
+  & .ds-home {
+    --ds-inset: clamp(42px, 5.6vw, 176px);
+    --ds-width: clamp(294px, 28.5vw, 540px);
+    display: flex;
+    position: relative;
+    min-height: calc(100vh - 88px);
+    color: var(--theme-background-foreground);
+    --muted-foreground: var(--theme-background-muted-foreground);
+    padding: clamp(52px, 13vh, 232px) var(--ds-inset) clamp(20px, 5vh, 88px);
+  }
+  & .ds-landscape {
+    position: fixed;
+    inset: 88px 0 0;
+    pointer-events: none;
+    z-index: -1;
+    background: var(--theme-background-art-tint);
+    overflow: hidden;
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    &::before {
+      background: var(--theme-background-image) var(--theme-background-position) / cover no-repeat;
+    }
+    &::after {
+      background:
+        var(--theme-background-mask),
+        linear-gradient(0deg, #04141cb8, transparent 21%, transparent 85%, #03101825);
+    }
+  }
+  & .ds-stations {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    width: var(--ds-width);
+    max-width: 100%;
+    text-shadow: 0 1px 5px #0005;
+  }
+  & .ds-wordmark {
+    display: none;
+    width: fit-content;
+    text-align: center;
+    font-size: clamp(12px, 1.05vw, 18px);
+    line-height: 1.65;
+    letter-spacing: 0.46em;
+    margin: 0 0 clamp(29px, 4.75vh, 57px) 1px;
+    color: #deeff3;
+    & span {
+      display: block;
+    }
+  }
+  &:is([data-visual-background="ds-rest"], [data-visual-background="ds-path"]) .ds-wordmark {
+    display: block;
+  }
+  & .ds-pack-hint {
+    display: none;
+  }
+  &:not([data-visual-background]) {
+    & .ds-landscape::before {
+      background:
+        url("./trace.svg") 77% 54% / auto 56% no-repeat,
+        radial-gradient(ellipse 47% 74% at 70% 54%, #45626c, transparent);
+    }
+    & .ds-landscape::after {
+      background: linear-gradient(100deg, #06171ee8 20%, transparent 82%);
+    }
+    & .ds-pack-hint {
+      display: block;
+      margin-top: 16px;
+      line-height: 1.7;
+      color: var(--muted-foreground);
+      font-size: 13px;
+    }
+  }
+  & .ds-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+    & h1 {
+      font-size: clamp(31px, 3vw, 54px);
+      line-height: 1.3;
+      font-weight: 350;
+      letter-spacing: 0.24em;
+    }
+    & p {
+      color: #d0e5e9;
+      font-size: 14px;
+      letter-spacing: 0.11em;
+    }
+  }
+  & .ds-services {
+    position: relative;
+    margin: clamp(38px, 6.4vh, 96px) 0 30px;
+    & section {
+      margin: 0;
+    }
+    & section:has(article) > h2 {
+      font-size: 17px;
+      letter-spacing: 0.13em;
+      padding-right: 126px;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+    }
+    & section > div {
+      margin-block: 12px 0;
+    }
+    & > button {
+      position: absolute;
+      right: 0;
+      top: 0;
+      font-size: 13px;
+      padding-inline: 10px;
+      background: #0919225e;
+      border: 1px solid #b4e6f253;
+      color: #dbf4f7;
+    }
+    & > button:hover {
+      background: var(--accent);
+      border-color: var(--primary);
+    }
+    & section:not(:has(article)) {
+      padding-block: 40px 20px;
+      & > [role="img"] {
+        display: none;
+      }
+      & h2 {
+        font-size: 18px;
+      }
+      & > button {
+        text-shadow: none;
+      }
+    }
+    & article {
+      isolation: isolate;
+      position: relative;
+      background: linear-gradient(90deg, #0a1e28a1, #081c2699 60%, #09192058);
+      border-top: 1px solid #9de1ec43;
+      &::before {
+        content: "";
+        position: absolute;
+        left: -15px;
+        top: 0;
+        height: calc(100% + 1px);
+        width: 1px;
+        background: #a1e6ef77;
+      }
+      &:first-of-type::before {
+        top: 50%;
+        height: calc(50% + 1px);
+      }
+      &:last-of-type::before {
+        height: 50%;
+      }
+      &:only-of-type::before {
+        display: none;
+      }
+      &::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: -18px;
+        translate: 0 -50%;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        border: 1px solid var(--primary);
+        background: var(--background);
+      }
+      &:last-child {
+        border-bottom: 1px solid #9de1ec43;
+      }
+      & > div {
+        padding: 1px 4px 1px 2px;
+        border: 0;
+      }
+      & > div > button {
+        font-size: 15px;
+        min-height: 65px;
+        padding: 12px 9px;
+        gap: 14px;
+        background: transparent;
+        letter-spacing: 0.025em;
+      }
+      & > div > button span span + span {
+        letter-spacing: 0.02em;
+        font-family: "Segoe UI", sans-serif;
+      }
+      & > div > div button {
+        color: var(--ds-pencil);
+      }
+      &:is(:hover, :focus-within) {
+        background: linear-gradient(90deg, #235260ee, #102f3ded);
+        box-shadow: inset 2px 0 var(--primary);
+        &::after {
+          background: var(--ds-amber);
+          border-color: var(--ds-amber);
+          box-shadow: 0 0 9px #ffd093ae;
+        }
+      }
+    }
+  }
+  & .ds-stations > footer {
+    border-top: 1px solid #b9ecf05c;
+    padding-block: 9px 0;
+    gap: 12px;
+    & button {
+      color: #e0f3f5;
+      padding-inline: 1px;
+      min-width: 0;
+      text-shadow: 0 1px 3px #03111e;
+    }
+    & button:hover {
+      color: var(--primary);
+    }
+  }
+  &:is([data-visual-background="ds-snow"], [data-visual-background="ds-rest"]) .ds-stations {
+    margin-left: auto;
+  }
+  /* The three captures contain their own title treatment and 5% letterboxing. */
+  &[data-visual-background="ds-snow"] .ds-landscape::before {
+    top: min(-3.125vw, -5.556%);
+    bottom: auto;
+    height: max(62.5vw, 111.112%);
+    background-size: auto 100%;
+  }
+  &[data-visual-background="ds-snow"] .ds-traces {
+    position: absolute;
+    width: min(26vw, 43vh);
+    aspect-ratio: 392/324;
+    left: 43%;
+    bottom: -1.2%;
+    translate: -50% 0;
+    background: url("./snow-tracks.svg") center / contain no-repeat;
+    opacity: 0.85;
+  }
+  &:is([data-visual-background="ds-beach"], [data-visual-background="ds-hall"])
+    .ds-landscape::before {
+    left: clamp(53%, 50% + 126px, 65%);
+    width: max(96vw, calc((100vh - 88px) * 1.778));
+    translate: -50% 0;
+    background-position: center;
+    mask-image: linear-gradient(90deg, transparent, black 23%);
+  }
+  @media (max-width: 1050px) {
+    & .ds-home {
+      --ds-inset: 4.6vw;
+      --ds-width: clamp(270px, 32.4vw, 324px);
+      padding-top: clamp(45px, 10vh, 95px);
+    }
+    & .ds-landscape::after {
+      background:
+        linear-gradient(90deg, #071721fa, #081b26cf 32%, transparent 56%),
+        linear-gradient(0deg, #03131c80, transparent 21%);
+    }
+    &:is([data-visual-background="ds-snow"], [data-visual-background="ds-rest"])
+      .ds-landscape::after {
+      background: linear-gradient(270deg, #05161fef, #081c28ce 32%, transparent 51%);
+    }
+    & .ds-services article > div > button {
+      padding-block: 9px;
+      min-height: 56px;
+    }
+    & .ds-services > button {
+      padding-inline: 6px;
+    }
+    & .ds-heading {
+      gap: 10px;
+    }
+    & .ds-heading p {
+      font-size: 13px;
+    }
+    & .ds-wordmark {
+      margin-bottom: 28px;
+    }
+  }
+  @media (max-height: 680px) {
+    & .ds-home {
+      padding-block: 42px 16px;
+    }
+    & .ds-services {
+      margin-block: 34px 20px;
+    }
+    & .ds-services section > div {
+      margin-block: 5px 0;
+    }
+    & .ds-wordmark {
+      margin-bottom: 22px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & .ds-landscape::before,
+    & .ds-art > img {
+      animation: ds-arrive 420ms ease-out;
+    }
+    & .ds-services article::after {
+      transition:
+        background 150ms,
+        box-shadow 150ms;
+    }
+  }
+}
+@keyframes ds-arrive {
+  from {
+    opacity: 0.58;
+  }
+  to {
+    opacity: 1;
+  }
+}

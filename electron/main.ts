@@ -111,7 +111,7 @@ import type {
 } from "../src/shared/watch-statistics";
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: "elysium-art", privileges: { standard: true, secure: true } },
+  { scheme: "elysium-art", privileges: { standard: true, secure: true, corsEnabled: true } },
   { scheme: "freebo-startup", privileges: { standard: true, secure: true, stream: true } },
 ]);
 
@@ -127,6 +127,7 @@ const {
 const artwork = {
   elysium: new ArtworkUpdates("elysium", join(userDataPath, "themes"), publish),
   nightreign: new ArtworkUpdates("nightreign", join(userDataPath, "themes"), publish),
+  "death-stranding": new ArtworkUpdates("death-stranding", join(userDataPath, "themes"), publish),
 };
 const patchHistory = hotfix?.revision
   ? JSON.parse(readFileSync(join(__dirname, "../dist/patch-history.json"), "utf8"))
@@ -766,6 +767,7 @@ function state(): AppState {
     cinema: cinema?.state,
     elysium: artwork.elysium.state,
     nightreign: artwork.nightreign.state,
+    "death-stranding": artwork["death-stranding"].state,
     hotfix: hotfix && {
       revision: hotfix.revision,
       recovered: hotfix.recovered,
@@ -1309,7 +1311,10 @@ function setupIPC() {
     });
   handle("app:update-theme", (input) => {
     const { theme, action } = z
-      .object({ theme: z.enum(["elysium", "nightreign"]), action: z.enum(["check", "download"]) })
+      .object({
+        theme: z.enum(["elysium", "nightreign", "death-stranding"]),
+        action: z.enum(["check", "download"]),
+      })
       .parse(input);
     return artwork[theme].run(action);
   });
@@ -2547,7 +2552,8 @@ void app.whenReady().then(async () => {
   await cinema?.load();
   protocol.handle("elysium-art", (request) => {
     const host = new URL(request.url).host;
-    if (host !== "elysium" && host !== "nightreign") return new Response(null, { status: 404 });
+    if (host !== "elysium" && host !== "nightreign" && host !== "death-stranding")
+      return new Response(null, { status: 404 });
     return artwork[host].serve(request);
   });
   protocol.handle("freebo-startup", (request) => {

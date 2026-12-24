@@ -28,6 +28,7 @@ import { useApp } from "../../runtime/context";
 import { settingsPaths, pageFromPath } from "../../routing";
 import { StatisticsFrame } from "../../pages/SettingsPages";
 import { nightreignArt, NightreignGallery } from "../../themes/nightreign/HomeLayout";
+import { StrandingGallery } from "../../themes/death-stranding/HomeLayout";
 import { useNightreignEntrance } from "../../themes/nightreign/motion";
 import { settingsDrafts } from "../../runtime/settings-drafts";
 
@@ -40,16 +41,23 @@ export function BrowserShell() {
   const page = pageFromPath(pathname);
   const [settingsOpened, setSettingsOpened] = useState(page === "settings");
   const [statisticsOpened, setStatisticsOpened] = useState(pathname === settingsPaths.statistics);
-  const settingsPath = useRef(page === "settings" ? pathname : settingsPaths[state.settingsPage]);
-  useEffect(() => {
+  const [previousPath, setPreviousPath] = useState(pathname);
+  const [settingsPath, setSettingsPath] = useState(
+    page === "settings" ? pathname : settingsPaths[state.settingsPage],
+  );
+  // Only a route change may reopen a closed tab or mount the statistics frame.
+  if (pathname !== previousPath) {
+    setPreviousPath(pathname);
     if (page === "settings") {
-      settingsPath.current = pathname;
+      setSettingsPath(pathname);
       setSettingsOpened(true);
       if (pathname === settingsPaths.statistics) setStatisticsOpened(true);
     }
-  }, [page, pathname]);
+  }
   const [enjoyBackground, setEnjoyBackground] = useState(false);
   const nightreign = state.settings.visualTheme === "nightreign";
+  const stranding = state.settings.visualTheme === "death-stranding";
+  const scenes = state["death-stranding"]?.installed?.backgrounds;
   const shell = useRef<HTMLDivElement>(null);
   useNightreignEntrance(shell, nightreign && page === "home" ? "home" : undefined);
   const portraits = state.nightreign?.installed?.backgrounds;
@@ -60,7 +68,9 @@ export function BrowserShell() {
         : undefined,
     [nightreign, portraits],
   );
-  const canEnjoy = page === "home" && (nightreign || state.settings.visualTheme === "elysium");
+  const canEnjoy =
+    page === "home" &&
+    (nightreign || (stranding && !!scenes) || state.settings.visualTheme === "elysium");
   const showingBackground = enjoyBackground && canEnjoy;
   const enjoyTrigger = useRef<HTMLButtonElement>(null);
   const enjoyLayer = useRef<HTMLDivElement>(null);
@@ -85,7 +95,7 @@ export function BrowserShell() {
     clearError();
     if (next === "settings")
       void navigate({
-        to: section === state.settingsPage ? settingsPath.current : settingsPaths[section],
+        to: section === state.settingsPage ? settingsPath : settingsPaths[section],
       });
     else if (next === "setup") void navigate({ to: "/setup", search: { step: "welcome" } });
     else void navigate({ to: "/" });
@@ -129,7 +139,7 @@ export function BrowserShell() {
       className={`browser-shell flex h-screen flex-col overflow-hidden platform-${state.platform} ${state.fullscreen ? "fullscreen" : ""}`}
       ref={shell}
       style={artwork}
-      data-scene={nightreign ? page : undefined}
+      data-scene={nightreign || stranding ? page : undefined}
     >
       {state.settings.visualTheme === "elysium" && (
         <div className="elysium-owned-background" aria-hidden="true" />
@@ -155,6 +165,12 @@ export function BrowserShell() {
           role="button"
           tabIndex={0}
           aria-label={locale === "zh" ? "退出背景欣赏" : "Exit background view"}
+          onKeyDown={(event) => {
+            if (stranding && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              event.currentTarget.click();
+            }
+          }}
           onClick={(event) => {
             event.stopPropagation();
             setEnjoyBackground(false);
@@ -162,6 +178,9 @@ export function BrowserShell() {
           }}
         >
           {nightreign && <NightreignGallery />}
+          {stranding && scenes && (
+            <StrandingGallery background={state.settings.visualBackground} art={scenes} />
+          )}
         </div>
       )}
       <header inert={showingBackground} className="browser-chrome">
@@ -249,7 +268,7 @@ export function BrowserShell() {
                     setSettingsOpened(false);
                     setStatisticsOpened(false);
                     settingsDrafts.clear();
-                    settingsPath.current = settingsPaths[state.settingsPage];
+                    setSettingsPath(settingsPaths[state.settingsPage]);
                     if (page === "settings") go("home");
                   }}
                 >

@@ -193,7 +193,7 @@ export interface UpdateState {
   version?: string;
   percent?: number;
 }
-export type DownloadableTheme = "elysium" | "nightreign";
+export type DownloadableTheme = "elysium" | "nightreign" | "death-stranding";
 export interface ThemeUpdateState<Art = import("./visual-themes").BackgroundPreset> {
   status: "idle" | "checking" | "available" | "current" | "downloading" | "error";
   installed?: { revision: number; notes: string; backgrounds: Record<string, Art> };
@@ -210,6 +210,7 @@ export interface AppState {
   cinema?: import("./mpv-cinema").CinemaState;
   elysium?: ThemeUpdateState;
   nightreign?: ThemeUpdateState<{ file: string; name: string }>;
+  "death-stranding"?: ThemeUpdateState<{ file: string; name: string }>;
   hotfix?: {
     revision: number;
     recovered: boolean;

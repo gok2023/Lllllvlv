@@ -73,6 +73,9 @@ export const en = {
   nightreignDescription:
     "Ten character illustrations for different pages and sidebar layouts. Available offline after download.",
   nightreignHint: "Get the Nightreign artwork in About → Theme updates.",
+  strandingDescription:
+    "Five home scenes, six settings illustrations and a custom display font. Available offline after download.",
+  strandingHint: "Get the Death Stranding artwork and display font in About → Theme updates.",
   checkThemeUpdates: "Check for themes",
   themeDescription:
     "Five 4K artworks with matching palettes. Download once and keep across app updates.",
@@ -427,6 +430,15 @@ export const en = {
   visualTheme: "Visual theme",
   elysiumBackground: "Elysium painting",
   visualBackground: "Background painting",
+  "death-stranding": "Death Stranding",
+  "ds-snow": "Snowfield · Traces",
+  "ds-hall": "Afterimage",
+  "ds-beach": "The Beach",
+  "ds-path": "Path",
+  "ds-rest": "Shelter",
+  viewStrandingArt: "View artwork",
+  closeStrandingArt: "Close artwork",
+  strandingUnavailable: "This background is unavailable. Press Esc to go back.",
   elysiumTagline: "Welcome back",
   collapseSidebar: "Collapse settings sidebar",
   expandSidebar: "Expand settings sidebar",

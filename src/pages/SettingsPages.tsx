@@ -38,6 +38,7 @@ import {
   resolveVisualTheme,
   resolveVisualBackground,
   backgroundsForTheme,
+  isStrandingScene,
   elysiumBackgrounds,
   type VisualThemeId,
 } from "../shared/visual-themes";
@@ -45,6 +46,7 @@ import { settingsPaths } from "../routing";
 import { showProductLinks } from "../shared/product-links";
 import { settingsDrafts } from "../runtime/settings-drafts";
 import { NightreignPortrait } from "../themes/nightreign/HomeLayout";
+import { StrandingArt } from "../themes/death-stranding/HomeLayout";
 import { useNightreignEntrance } from "../themes/nightreign/motion";
 
 const settingPages = [
@@ -139,6 +141,9 @@ export function SettingsLayout() {
         {state.settings.visualTheme === "nightreign" && (
           <NightreignPortrait collapsed={collapsed} />
         )}
+        {state.settings.visualTheme === "death-stranding" && (
+          <div className="ds-trail" aria-hidden="true" />
+        )}
         <span
           className="settings-sidebar-label mx-7 mt-auto pt-6 text-[11px] leading-[1.8] text-muted-foreground max-[650px]:mx-6"
           aria-hidden={collapsed}
@@ -155,6 +160,9 @@ export function SettingsLayout() {
             : "max-w-[880px] px-10 pt-7 pb-10 max-[1000px]:p-7 max-[650px]:p-5",
         )}
       >
+        {state.settings.visualTheme === "death-stranding" && (
+          <StrandingArt section={section} art={state["death-stranding"]?.installed?.backgrounds} />
+        )}
         <section
           className={cn(
             "mb-6 min-w-0 scroll-mt-[30px]",
@@ -359,14 +367,20 @@ export function GeneralPage() {
         description={
           state.settings.visualTheme === "nightreign" && !state.nightreign?.installed
             ? t("nightreignHint")
-            : undefined
+            : state.settings.visualTheme === "death-stranding" &&
+                !state["death-stranding"]?.installed
+              ? t("strandingHint")
+              : undefined
         }
       >
         <OptionSelect
           label={t("visualTheme")}
           value={state.settings.visualTheme}
           onValueChange={(visualTheme) => update({ visualTheme: visualTheme as VisualThemeId })}
-          options={visualThemeIds.map((id) => ({ value: id, label: visualThemes[id].name }))}
+          options={visualThemeIds.map((id) => ({
+            value: id,
+            label: id === "death-stranding" ? t(id) : visualThemes[id].name,
+          }))}
         />
       </SettingRow>
       {backgroundsForTheme(state.settings.visualTheme) && (
@@ -381,7 +395,7 @@ export function GeneralPage() {
             }
             onValueChange={(visualBackground) => update({ visualBackground })}
             options={Object.entries(backgroundsForTheme(state.settings.visualTheme) ?? {}).map(
-              ([id, preset]) => ({ value: id, label: preset.name }),
+              ([id, preset]) => ({ value: id, label: isStrandingScene(id) ? t(id) : preset.name }),
             )}
           />
         </SettingRow>
@@ -501,6 +515,10 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
   const background = state.settings.visualBackground;
   const artwork = state.elysium?.installed?.backgrounds;
   const scholar = state.nightreign?.installed?.backgrounds.scholar.file;
+  const stranding =
+    theme === "death-stranding" ? state["death-stranding"]?.installed?.backgrounds : undefined;
+  const cliff = stranding?.cliff.file;
+  const strands = stranding?.strands.file;
   useNightreignEntrance(frame, visible && theme === "nightreign" ? "statistics" : undefined);
   const syncVisualTheme = useCallback(() => {
     const selected = resolveVisualBackground(
@@ -513,6 +531,8 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
         channel: "watch-statistics",
         event: "visual-theme",
         scholar: theme === "nightreign" ? scholar : undefined,
+        cliff,
+        strands,
         theme,
         appearance: document.documentElement.classList.contains("dark") ? "dark" : "light",
         colors:
@@ -527,7 +547,7 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
       },
       "*",
     );
-  }, [theme, background, artwork, scholar]);
+  }, [theme, background, artwork, scholar, cliff, strands]);
   useEffect(() => {
     const appearance = new MutationObserver(syncVisualTheme);
     appearance.observe(document.documentElement, { attributeFilter: ["class"] });
@@ -733,9 +753,12 @@ export function AboutPage() {
             onClick={() => setThemes(true)}
           >
             {t("themeUpdates")}
-            {!themes && (state.elysium?.available || state.nightreign?.available) && (
-              <span className="size-1.5 rounded-full bg-primary" />
-            )}
+            {!themes &&
+              (state.elysium?.available ||
+                state.nightreign?.available ||
+                state["death-stranding"]?.available) && (
+                <span className="size-1.5 rounded-full bg-primary" />
+              )}
           </Button>
         </div>
         {themes ? <ThemeUpdates /> : <UpdateSettings state={state} run={run} />}
