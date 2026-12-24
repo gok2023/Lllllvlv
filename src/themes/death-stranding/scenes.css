@@ -1,0 +1,156 @@
+/* Keep the original and the restored regions in the same image coordinates.
+   The home view covers the area below the title bar. The gallery fits the whole frame. */
+:root[data-visual-theme="death-stranding"][data-visual-background] {
+  --ds-width-px: 2560;
+  --ds-height-px: 1600;
+  &[data-visual-background="ds-path"] {
+    --ds-width-px: 3840;
+    --ds-height-px: 2160;
+  }
+  &[data-visual-background="ds-rest"] {
+    --ds-width-px: 2048;
+    --ds-height-px: 1152;
+  }
+  & .ds-picture {
+    position: relative;
+    isolation: isolate;
+    pointer-events: none;
+    aspect-ratio: var(--ds-width-px) / var(--ds-height-px);
+  }
+  & .ds-full-scene .ds-picture {
+    width: min(100vw, calc(100vh * var(--ds-width-px) / var(--ds-height-px)));
+  }
+  & .ds-landscape .ds-picture {
+    position: absolute;
+    left: var(--theme-background-position);
+    top: 50%;
+    translate: calc(-1 * var(--theme-background-position)) -50%;
+    width: max(100%, calc(100cqh * 16 / 9));
+    background: var(--theme-background-image) center / 100% 100% no-repeat;
+  }
+  /* The three game captures have 5% letterboxing and include their own titles. */
+  &[data-visual-background="ds-snow"] .ds-landscape .ds-picture {
+    top: 0;
+    translate: calc(-1 * var(--theme-background-position)) -5%;
+  }
+  &:is([data-visual-background="ds-beach"], [data-visual-background="ds-hall"])
+    .ds-landscape
+    .ds-picture {
+    /* Cap the scale on ultrawide windows so the Beach title and feet stay visible. */
+    left: max(clamp(53%, 50% + 126px, 65%), 100% - 95cqh);
+    width: clamp(calc(100cqh * 16 / 9), 96vw, 190cqh);
+    translate: -50% -50%;
+    mask-image: linear-gradient(90deg, transparent, black 23%);
+  }
+  @container ds-landscape (aspect-ratio > 2/1) {
+    /* Leave the excess width behind the controls rather than cropping the porter. */
+    &:is([data-visual-background="ds-snow"], [data-visual-background="ds-rest"]) .ds-picture {
+      left: 0;
+      width: 200cqh;
+      translate: 0 -50%;
+      mask-image: linear-gradient(270deg, transparent, black 28%);
+    }
+    &[data-visual-background="ds-snow"] .ds-landscape .ds-picture {
+      translate: 0 -5%;
+    }
+    &[data-visual-background="ds-snow"] .ds-traces {
+      left: 90cqh;
+      width: 42cqh;
+    }
+    &[data-visual-background="ds-path"] .ds-picture {
+      left: auto;
+      right: 0;
+      width: 200cqh;
+      translate: 0 -50%;
+      mask-image: linear-gradient(90deg, transparent, black 28%);
+    }
+  }
+
+  /* Source rectangles in original pixels. Fade into the original before each
+     edge. Only the active scene references image URLs, and T1 has no detail URLs. */
+  & .ds-picture::before,
+  & .ds-picture::after {
+    position: absolute;
+    z-index: 1;
+    left: calc(100% * var(--ds-x) / var(--ds-width-px));
+    top: calc(100% * var(--ds-y) / var(--ds-height-px));
+    width: calc(100% * var(--ds-w) / var(--ds-width-px));
+    height: calc(100% * var(--ds-h) / var(--ds-height-px));
+    background: var(--ds-detail, none) center / 100% 100% no-repeat;
+    mask-image: radial-gradient(ellipse 50% 50%, black 40%, #000c 57%, transparent 100%);
+  }
+  &[data-visual-background="ds-snow"] .ds-picture::before {
+    content: "";
+    --ds-detail: var(--ds-snow-porter);
+    --ds-x: 656;
+    --ds-y: 560;
+    --ds-w: 1008;
+    --ds-h: 630;
+  }
+  &[data-visual-background="ds-hall"] .ds-picture::before {
+    content: "";
+    --ds-detail: var(--ds-hall-window);
+    --ds-x: 670;
+    --ds-y: 886;
+    --ds-w: 960;
+    --ds-h: 540;
+    mask-image: radial-gradient(ellipse 47% 44% at 50% 44%, black 63%, transparent 100%);
+  }
+  &[data-visual-background="ds-hall"] .ds-picture::after {
+    content: "";
+    --ds-detail: var(--ds-hall-lights);
+    --ds-x: 792;
+    --ds-y: 116;
+    --ds-w: 960;
+    --ds-h: 512;
+    mask-image:
+      linear-gradient(90deg, transparent 7%, black 31% 71%, transparent 93%),
+      linear-gradient(transparent 5%, black 16% 91%, transparent);
+    mask-composite: intersect;
+  }
+  &[data-visual-background="ds-beach"] .ds-picture::before {
+    content: "";
+    --ds-detail: var(--ds-beach-shore);
+    --ds-x: 1424;
+    --ds-y: 746;
+    --ds-w: 1056;
+    --ds-h: 594;
+    mask-image: radial-gradient(ellipse 50% 43% at 50% 57%, #000e 26%, #0007 62%, transparent);
+  }
+  &[data-visual-background="ds-beach"] .ds-picture::after {
+    content: "";
+    --ds-detail: var(--ds-beach-porter);
+    --ds-x: 800;
+    --ds-y: 522;
+    --ds-w: 928;
+    --ds-h: 928;
+    /* Keep some of the original grain in the sky, including inside the arc. */
+    mask-image:
+      radial-gradient(ellipse 22% 36% at 47% 56%, black 82%, transparent),
+      radial-gradient(ellipse 49% 50% at 49% 50%, #000e 28%, #0008 64%, transparent);
+  }
+  &[data-visual-background="ds-path"] .ds-picture::before {
+    content: "";
+    --ds-detail: var(--ds-path-sign);
+    --ds-x: 1536;
+    --ds-y: 720;
+    --ds-w: 960;
+    --ds-h: 1200;
+    mask-image:
+      linear-gradient(90deg, transparent, black 36% 79%, transparent 94%),
+      linear-gradient(transparent, black 14% 78%, transparent);
+    mask-composite: intersect;
+  }
+  &[data-visual-background="ds-rest"] .ds-picture::before {
+    content: "";
+    --ds-detail: var(--ds-rest-porter);
+    --ds-x: 112;
+    --ds-y: 74;
+    --ds-w: 640;
+    --ds-h: 1024;
+    mask-image:
+      linear-gradient(90deg, transparent, black 17% 81%, transparent),
+      linear-gradient(transparent, black 9% 91%, transparent);
+    mask-composite: intersect;
+  }
+}

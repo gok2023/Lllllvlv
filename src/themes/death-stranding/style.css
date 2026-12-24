@@ -1,5 +1,6 @@
 @import "./settings.css";
 @import "./lettering.css";
+@import "./scenes.css";
 
 :root[data-visual-theme="death-stranding"] {
   color-scheme: dark;
@@ -118,7 +119,8 @@
       height: 100%;
       object-fit: contain;
     }
-    & img:not([hidden]) + span {
+    & .ds-picture:has(img[hidden]),
+    & .ds-picture:has(img:not([hidden])) + span {
       display: none;
     }
   }
@@ -136,20 +138,15 @@
   & .ds-landscape {
     position: fixed;
     inset: 88px 0 0;
+    container: ds-landscape / size;
     pointer-events: none;
     z-index: -1;
     background: var(--theme-background-art-tint);
     overflow: hidden;
-    &::before,
     &::after {
       content: "";
       position: absolute;
       inset: 0;
-    }
-    &::before {
-      background: var(--theme-background-image) var(--theme-background-position) / cover no-repeat;
-    }
-    &::after {
       background:
         var(--theme-background-mask),
         linear-gradient(0deg, #04141cb8, transparent 21%, transparent 85%, #03101825);
@@ -183,7 +180,9 @@
     display: none;
   }
   &:not([data-visual-background]) {
-    & .ds-landscape::before {
+    & .ds-landscape .ds-picture {
+      position: absolute;
+      inset: 0;
       background:
         url("./trace.svg") 77% 54% / auto 56% no-repeat,
         radial-gradient(ellipse 47% 74% at 70% 54%, #45626c, transparent);
@@ -344,13 +343,6 @@
   &:is([data-visual-background="ds-snow"], [data-visual-background="ds-rest"]) .ds-stations {
     margin-left: auto;
   }
-  /* The three captures contain their own title treatment and 5% letterboxing. */
-  &[data-visual-background="ds-snow"] .ds-landscape::before {
-    top: min(-3.125vw, -5.556%);
-    bottom: auto;
-    height: max(62.5vw, 111.112%);
-    background-size: auto 100%;
-  }
   &[data-visual-background="ds-snow"] .ds-traces {
     position: absolute;
     width: min(26vw, 43vh);
@@ -360,14 +352,6 @@
     translate: -50% 0;
     background: url("./snow-tracks.svg") center / contain no-repeat;
     opacity: 0.85;
-  }
-  &:is([data-visual-background="ds-beach"], [data-visual-background="ds-hall"])
-    .ds-landscape::before {
-    left: clamp(53%, 50% + 126px, 65%);
-    width: max(96vw, calc((100vh - 88px) * 1.778));
-    translate: -50% 0;
-    background-position: center;
-    mask-image: linear-gradient(90deg, transparent, black 23%);
   }
   @media (max-width: 1050px) {
     & .ds-home {
@@ -416,7 +400,7 @@
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    & .ds-landscape::before,
+    & .ds-landscape .ds-picture,
     & .ds-art > img {
       animation: ds-arrive 420ms ease-out;
     }

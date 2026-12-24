@@ -9,6 +9,7 @@ import {
   elysiumBackgrounds,
   nightreignPortraits,
   strandingAssets,
+  strandingDetails,
   type BackgroundPreset,
 } from "../../src/shared/visual-themes";
 import type { DownloadableTheme, ThemeUpdateState } from "../../src/shared/types";
@@ -23,6 +24,7 @@ interface Pack<T extends DownloadableTheme> {
   revision: number;
   notes: string;
   backgrounds: Record<string, Art<T> & { sha256: string; bytes: number }>;
+  details?: Pack<T>["backgrounds"];
   signature: string;
 }
 
@@ -48,19 +50,30 @@ function parse<T extends DownloadableTheme>(theme: T, text: string): Pack<T> {
       : theme === "nightreign"
         ? nightreignPortraits
         : Object.keys(strandingAssets);
-  if (Object.keys(pack.backgrounds).length !== ids.length)
-    throw new Error("Unexpected artwork count");
-  for (const id of ids) {
-    const art = pack.backgrounds[id];
-    if (
-      !art ||
-      !/^[a-f0-9]{64}$/.test(art.sha256) ||
-      !Number.isSafeInteger(art.bytes) ||
-      art.bytes < 1
-    )
-      throw new Error("Invalid artwork");
-    if (theme === "death-stranding" && art.file !== strandingAssets[id].file)
-      throw new Error("Unexpected theme asset");
+  function validate(
+    collection: Pack<T>["backgrounds"],
+    keys: readonly string[],
+    expected?: Record<string, { file: string }>,
+  ) {
+    if (Object.keys(collection).length !== keys.length) throw new Error("Unexpected artwork count");
+    for (const id of keys) {
+      const art = collection[id];
+      if (
+        !art ||
+        !/^[a-f0-9]{64}$/.test(art.sha256) ||
+        !Number.isSafeInteger(art.bytes) ||
+        art.bytes < 1
+      )
+        throw new Error("Invalid artwork");
+      if (expected && art.file !== expected[id].file) throw new Error("Unexpected theme asset");
+    }
+  }
+  validate(pack.backgrounds, ids, theme === "death-stranding" ? strandingAssets : undefined);
+  if (theme === "death-stranding" && pack.revision >= 2) {
+    if (!pack.details) throw new Error("Missing scene details");
+    validate(pack.details, Object.keys(strandingDetails), strandingDetails);
+  } else if (pack.details !== undefined) {
+    throw new Error("Unexpected scene details");
   }
   return data;
 }
@@ -78,7 +91,7 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
   readonly state: ThemeUpdateState<Art<T>> = { status: "idle" };
   private readonly manifest: string;
   private next?: Pack<T>;
-  private active?: Pack<T>;
+  private active?: Pack<T>["backgrounds"];
 
   private readonly folder: string;
   constructor(
@@ -110,9 +123,14 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
   }
 
   private activate(pack: Pack<T>) {
-    this.active = pack;
+    // P6 saves the signed T2 manifest but only downloads the base images.
+    // Keep those usable offline until the next check can fetch missing details.
+    this.active = { ...pack.backgrounds };
+    for (const [id, art] of Object.entries(pack.details ?? {})) {
+      if (existsSync(join(this.folder, this.filename(art)))) this.active[id] = art;
+    }
     const backgrounds = Object.fromEntries(
-      Object.entries(pack.backgrounds).map(([id, art]) => [
+      Object.entries(this.active).map(([id, art]) => [
         id,
         { ...art, file: "elysium-art://" + this.theme + "/" + this.filename(art) },
       ]),
@@ -122,7 +140,7 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
 
   serve(request: Request) {
     const url = new URL(request.url);
-    const art = Object.values(this.active?.backgrounds ?? {}).find(
+    const art = Object.values(this.active ?? {}).find(
       (item) => url.pathname === "/" + this.filename(item),
     );
     if (url.host !== this.theme || !art) return new Response(null, { status: 404 });
@@ -139,7 +157,7 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
 
   private async missing(pack: Pack<T>) {
     const files = [];
-    for (const art of Object.values(pack.backgrounds)) {
+    for (const art of Object.values({ ...pack.backgrounds, ...pack.details })) {
       const path = join(this.folder, this.filename(art));
       if (
         !existsSync(path) ||
@@ -173,7 +191,7 @@ export class ArtworkUpdates<T extends DownloadableTheme> {
         );
         this.next = undefined;
         this.state.available = undefined;
-        const current = this.active?.revision ?? 0;
+        const current = this.state.installed?.revision ?? 0;
         const files = await this.missing(latest);
         if (current > latest.revision || (current === latest.revision && !files.length)) {
           this.state.status = "current";

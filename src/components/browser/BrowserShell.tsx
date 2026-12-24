@@ -28,7 +28,7 @@ import { useApp } from "../../runtime/context";
 import { settingsPaths, pageFromPath } from "../../routing";
 import { StatisticsFrame } from "../../pages/SettingsPages";
 import { nightreignArt, NightreignGallery } from "../../themes/nightreign/HomeLayout";
-import { StrandingGallery } from "../../themes/death-stranding/HomeLayout";
+import { strandingArt, StrandingGallery } from "../../themes/death-stranding/HomeLayout";
 import { useNightreignEntrance } from "../../themes/nightreign/motion";
 import { settingsDrafts } from "../../runtime/settings-drafts";
 
@@ -138,7 +138,7 @@ export function BrowserShell() {
     <div
       className={`browser-shell flex h-screen flex-col overflow-hidden platform-${state.platform} ${state.fullscreen ? "fullscreen" : ""}`}
       ref={shell}
-      style={artwork}
+      style={stranding ? strandingArt(scenes) : artwork}
       data-scene={nightreign || stranding ? page : undefined}
     >
       {state.settings.visualTheme === "elysium" && (

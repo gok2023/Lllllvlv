@@ -115,12 +115,14 @@ function strandingScene(
   };
 }
 
+// The scene frame and its details share a horizontal anchor. Vertical centering
+// is implicit in a single-value CSS background position.
 const strandingBackgrounds = {
-  "ds-snow": strandingScene("Snowfield · Traces", "snow.png", "32% 50%", true),
-  "ds-hall": strandingScene("Afterimage", "hall.png", "33% 50%"),
-  "ds-beach": strandingScene("The Beach", "beach.png", "34% 50%"),
-  "ds-path": strandingScene("Path", "path.jpg", "76% 50%"),
-  "ds-rest": strandingScene("Shelter", "shelter.jpg", "22% 50%", true),
+  "ds-snow": strandingScene("Snowfield · Traces", "snow.png", "32%", true),
+  "ds-hall": strandingScene("Afterimage", "hall.png", "33%"),
+  "ds-beach": strandingScene("The Beach", "beach.png", "34%"),
+  "ds-path": strandingScene("Path", "path.jpg", "76%"),
+  "ds-rest": strandingScene("Shelter", "shelter.jpg", "22%", true),
 };
 
 // Only the five scenes are selectable. The signed pack also supplies fixed page art
@@ -137,6 +139,17 @@ export const strandingAssets: Record<string, { name: string; file: string }> = {
   connection: { name: "Connection", file: "connection.jpg" },
   strands: { name: "Lllllvlv Strands", file: "Lllllvlv-Strands.woff2" },
   license: { name: "SIL Open Font License 1.1", file: "Lllllvlv-Strands-OFL.txt" },
+};
+
+// A separate signed collection keeps the original 13 entries readable on P6.
+export const strandingDetails: Record<string, { name: string; file: string }> = {
+  "snow-porter": { name: "Snowfield · Porter", file: "snow-porter.png" },
+  "hall-window": { name: "Afterimage · Window", file: "hall-window.png" },
+  "hall-lights": { name: "Afterimage · Lights", file: "hall-lights.png" },
+  "beach-porter": { name: "The Beach · Porter", file: "beach-porter.png" },
+  "beach-shore": { name: "The Beach · Shore", file: "beach-shore.png" },
+  "path-sign": { name: "Path · Sign", file: "path-sign.png" },
+  "rest-porter": { name: "Shelter · Porter", file: "rest-porter.png" },
 };
 
 export function isStrandingScene(id: string): id is keyof typeof strandingBackgrounds {

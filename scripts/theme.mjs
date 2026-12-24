@@ -5,6 +5,7 @@ import {
   elysiumBackgrounds,
   nightreignPortraits,
   strandingAssets,
+  strandingDetails,
   visualThemes,
 } from "../src/shared/visual-themes.ts";
 
@@ -26,12 +27,13 @@ const folder = join(output, theme);
 const latest = join(folder, "latest.json");
 const revision = existsSync(latest) ? JSON.parse(readFileSync(latest, "utf8")).revision + 1 : 1;
 const backgrounds = {};
+const details = {};
 const links = [];
 const artwork =
   theme === "elysium"
     ? elysiumBackgrounds
     : theme === "death-stranding"
-      ? strandingAssets
+      ? { ...strandingAssets, ...strandingDetails }
       : Object.fromEntries(
           nightreignPortraits.map((id) => [
             id,
@@ -49,14 +51,23 @@ for (const [id, { file, ...style }] of Object.entries(artwork)) {
   const path = `images/${sha256}/${name}`;
   mkdirSync(join(folder, "images", sha256), { recursive: true });
   writeFileSync(join(folder, path), data);
-  backgrounds[id] = { ...style, file: name, sha256, bytes: data.length };
+  const collection =
+    theme === "death-stranding" && Object.hasOwn(strandingDetails, id) ? details : backgrounds;
+  collection[id] = { ...style, file: name, sha256, bytes: data.length };
   const size =
     data.length < 104858
       ? `${Math.ceil(data.length / 1024)} KiB`
       : `${(data.length / 1048576).toFixed(1)} MiB`;
   links.push(`- [${style.name}](${theme}/${path}) · ${size}`);
 }
-const pack = { theme, format: 1, revision, notes: notes.trim(), backgrounds };
+const pack = {
+  theme,
+  format: 1,
+  revision,
+  notes: notes.trim(),
+  backgrounds,
+  ...(theme === "death-stranding" && { details }),
+};
 const signature = sign(
   null,
   Buffer.from("Lllllvlv/theme/v1\n" + JSON.stringify(pack)),
@@ -75,6 +86,7 @@ const section = [
     ? [
         "雪坡、空厅和冥滩为玩家原始截图。路标、避雨与连接分别来自 [Aosan](https://x.com/AOSANN123/status/1896515437762114021)、[おしゃお](https://x.com/xiaoxiaoda/status/1899488849853558822) 和 [Julie.J](https://x.com/juliejey_/status/1753430687343067546) 的游戏摄影。",
         "四幅角色画来自 [Seren Sonlu](https://deathstrandingpc.505games.com/en/fan-art/page/4/)，雾景来自 [Lucas Milner](https://deathstrandingpc.505games.com/en/fan-art/page/3/)。游戏和作品的权利归各自权利人所有。",
+        "五张原图均保留。七处局部细节由 GPT 云端修复，单独分发。人物和装备的细节可能与原图略有差异。",
         "Lllllvlv Strands 由 Noto Sans SC 改制，以 SIL Open Font License 1.1 发布，许可文本随包分发。",
       ].join("\n\n")
     : theme === "nightreign"

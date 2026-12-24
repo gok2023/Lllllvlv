@@ -2,24 +2,35 @@ import { useId, type CSSProperties, type ReactNode } from "react";
 import { Maximize2 } from "lucide-react";
 import { useAppTranslation } from "../../i18n";
 import type { SettingsPage } from "../../shared/types";
-import { isStrandingScene, visualThemes } from "../../shared/visual-themes";
+import { isStrandingScene, strandingDetails, visualThemes } from "../../shared/visual-themes";
 
 type Artwork = Record<string, { file: string }>;
 const scenes = visualThemes["death-stranding"];
+
+export function strandingArt(art?: Artwork) {
+  if (!art) return undefined;
+  return Object.fromEntries(
+    Object.keys(strandingDetails)
+      .filter((id) => art[id])
+      .map((id) => [`--ds-${id}`, `url("${art[id].file}")`]),
+  ) as CSSProperties;
+}
 
 export function StrandingGallery({ background, art }: { background?: string; art: Artwork }) {
   const { t } = useAppTranslation();
   const id = background && isStrandingScene(background) ? background : scenes.defaultBackground;
   const src = art[id].file;
   return (
-    <figure key={id} className="ds-full-scene">
-      <img
-        src={src}
-        alt={t(id)}
-        onError={(event) => {
-          event.currentTarget.hidden = true;
-        }}
-      />
+    <figure key={src} className="ds-full-scene">
+      <div className="ds-picture">
+        <img
+          src={src}
+          alt={t(id)}
+          onError={(event) => {
+            event.currentTarget.hidden = true;
+          }}
+        />
+      </div>
       <span>{t("strandingUnavailable")}</span>
     </figure>
   );
@@ -91,6 +102,7 @@ export function StrandingHomeLayout({
   return (
     <div className="ds-home">
       <div className="ds-landscape" aria-hidden="true">
+        <div className="ds-picture" />
         <div className="ds-traces" />
       </div>
       <div className="ds-stations">
