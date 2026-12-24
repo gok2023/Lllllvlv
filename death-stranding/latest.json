@@ -1,0 +1,87 @@
+{
+  "theme": "death-stranding",
+  "format": 1,
+  "revision": 1,
+  "notes": "雪坡、空厅、冥滩、路标、避雨五幅主页背景，六幅设置页画作和垂丝标题字体。Windows v1.2.6 需先安装 P6 或更高补丁并重启。",
+  "backgrounds": {
+    "ds-snow": {
+      "name": "Snowfield · Traces",
+      "file": "snow.png",
+      "sha256": "0872805be12906163b785e96a874cdfa0c7ab365810a4f4161300e4078af75c3",
+      "bytes": 2656215
+    },
+    "ds-hall": {
+      "name": "Afterimage",
+      "file": "hall.png",
+      "sha256": "2fdfc8835da1d8d3fe8f06d991ddf9d9e314234cdc14229e4f45aa98e5ca05d3",
+      "bytes": 2127364
+    },
+    "ds-beach": {
+      "name": "The Beach",
+      "file": "beach.png",
+      "sha256": "f2bfd27c16aa58e2e9e1565b975c947b4a7d92d168f7c7cc65c1062cebe40e28",
+      "bytes": 4731523
+    },
+    "ds-path": {
+      "name": "Path",
+      "file": "path.jpg",
+      "sha256": "f248f8d166935a8411182fa83a4543d4130e5d88de838c36b057df057f1e33e3",
+      "bytes": 1112279
+    },
+    "ds-rest": {
+      "name": "Shelter",
+      "file": "shelter.jpg",
+      "sha256": "87583811b8c16fbcbfe6ed41a91baddf0ead81f7760aff8a3d170f1f4fd66a3f",
+      "bytes": 161173
+    },
+    "fragile": {
+      "name": "Fragile",
+      "file": "fragile.jpg",
+      "sha256": "cc4424edeb01a8a5bee101956c69d176b4c572dfe7a776f821f2d49730f71d48",
+      "bytes": 322078
+    },
+    "sam": {
+      "name": "Sam",
+      "file": "sam.jpg",
+      "sha256": "fe763827fbc0dc6355e1ad7c096f5691e549e763bc3201dd952ddd06b6ba177f",
+      "bytes": 315318
+    },
+    "fog": {
+      "name": "Fog",
+      "file": "fog.jpg",
+      "sha256": "17b549f1185349dedd6baefdf9aabb41256ebe729161d0272b362bac9bf2ce7c",
+      "bytes": 178088
+    },
+    "cliff": {
+      "name": "Cliff",
+      "file": "cliff.jpg",
+      "sha256": "dd5f4c319aedc693a8bcb65bfd926dccda67f25fb29bbb005549e806f1e36ce6",
+      "bytes": 619650
+    },
+    "higgs": {
+      "name": "Higgs",
+      "file": "higgs.jpg",
+      "sha256": "dca5eadd375dfe28fdb7318fa4f930e166449ee7ecfb3ab073c9a30d842842e4",
+      "bytes": 2042042
+    },
+    "connection": {
+      "name": "Connection",
+      "file": "connection.jpg",
+      "sha256": "45a8c7d45d41a477be0d9aa9c3c628ac25408605a0f29eece1ce261b07a31851",
+      "bytes": 426824
+    },
+    "strands": {
+      "name": "Lllllvlv Strands",
+      "file": "Lllllvlv-Strands.woff2",
+      "sha256": "9d121baf38404e9693e2ff114a7da20bcaa07988f80f4a9a6db35f0d5000334a",
+      "bytes": 48452
+    },
+    "license": {
+      "name": "SIL Open Font License 1.1",
+      "file": "Lllllvlv-Strands-OFL.txt",
+      "sha256": "89fcb7c3bdcfafb48be9a4428f4e9f4fdbb914b8d491dc3545121715aa3d211b",
+      "bytes": 4387
+    }
+  },
+  "signature": "BEiuCAKKVxuMGMne3QHPnHDClMc+eHmUB/fv2W3iTnVBTd1PALnCx67qZczAmtvXs3j31/tiu9IuNFgBGeZuCg=="
+}
