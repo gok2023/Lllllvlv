@@ -1,8 +1,8 @@
 {
   "theme": "death-stranding",
   "format": 1,
-  "revision": 1,
-  "notes": "雪坡、空厅、冥滩、路标、避雨五幅主页背景，六幅设置页画作和垂丝标题字体。Windows v1.2.6 需先安装 P6 或更高补丁并重启。",
+  "revision": 2,
+  "notes": "提升雪坡、空厅、冥滩、路标和避雨的局部清晰度，保留原图和片名。Windows v1.2.6 请先安装 P7 或更高补丁并重启，再检查主题更新。",
   "backgrounds": {
     "ds-snow": {
       "name": "Snowfield · Traces",
@@ -83,5 +83,49 @@
       "bytes": 4387
     }
   },
-  "signature": "BEiuCAKKVxuMGMne3QHPnHDClMc+eHmUB/fv2W3iTnVBTd1PALnCx67qZczAmtvXs3j31/tiu9IuNFgBGeZuCg=="
+  "details": {
+    "snow-porter": {
+      "name": "Snowfield · Porter",
+      "file": "snow-porter.png",
+      "sha256": "83cb40f0cc9d908450bdd5fbb14afb10912afec90c97406de21a2b5e82d1d01d",
+      "bytes": 2518808
+    },
+    "hall-window": {
+      "name": "Afterimage · Window",
+      "file": "hall-window.png",
+      "sha256": "00d8ff50d58a65a41916bc1ffe5a031bd6b2957fcd651c21e3b726f11afbc6f7",
+      "bytes": 2065765
+    },
+    "hall-lights": {
+      "name": "Afterimage · Lights",
+      "file": "hall-lights.png",
+      "sha256": "8bacdcef5b61ee6ffbbfbbdc17df43d8b36594b8a43e880e4ad0290998306ab5",
+      "bytes": 1756393
+    },
+    "beach-porter": {
+      "name": "The Beach · Porter",
+      "file": "beach-porter.png",
+      "sha256": "1efebef65e05257faa7d0421f2de592b83bac476d03b46f5ab432611ab6b5a0b",
+      "bytes": 2110874
+    },
+    "beach-shore": {
+      "name": "The Beach · Shore",
+      "file": "beach-shore.png",
+      "sha256": "2e9cf4e570360a283cb9bef06ff6f421cd7b49f5ba1910ef8b17b20724c57bed",
+      "bytes": 2125722
+    },
+    "path-sign": {
+      "name": "Path · Sign",
+      "file": "path-sign.png",
+      "sha256": "2c3584c4fdeb8a51c6629306949ba79f07299702b359615ab6a2785f0bfc42af",
+      "bytes": 2748275
+    },
+    "rest-porter": {
+      "name": "Shelter · Porter",
+      "file": "rest-porter.png",
+      "sha256": "8d238e093e44a904fbbbac21997aa98236d00df212d4483380e6ee13ff02c042",
+      "bytes": 2016441
+    }
+  },
+  "signature": "PGLnaVkqGrHHSSTOskVNcOTtxSjGWbH/uFtb6YAEz8hwQc+kiIwWGtjUICLLkl5XDGIqlxSKJAsIBA116GISDw=="
 }

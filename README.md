@@ -4,11 +4,13 @@
 
 ## Death Stranding
 
-主题版本 T1 · 雪坡、空厅、冥滩、路标、避雨五幅主页背景，六幅设置页画作和垂丝标题字体。Windows v1.2.6 需先安装 P6 或更高补丁并重启。
+主题版本 T2 · 提升雪坡、空厅、冥滩、路标和避雨的局部清晰度，保留原图和片名。Windows v1.2.6 请先安装 P7 或更高补丁并重启，再检查主题更新。
 
 雪坡、空厅和冥滩为玩家原始截图。路标、避雨与连接分别来自 [Aosan](https://x.com/AOSANN123/status/1896515437762114021)、[おしゃお](https://x.com/xiaoxiaoda/status/1899488849853558822) 和 [Julie.J](https://x.com/juliejey_/status/1753430687343067546) 的游戏摄影。
 
 四幅角色画来自 [Seren Sonlu](https://deathstrandingpc.505games.com/en/fan-art/page/4/)，雾景来自 [Lucas Milner](https://deathstrandingpc.505games.com/en/fan-art/page/3/)。游戏和作品的权利归各自权利人所有。
+
+五张原图均保留。七处局部细节由 GPT 云端修复，单独分发。人物和装备的细节可能与原图略有差异。
 
 Lllllvlv Strands 由 Noto Sans SC 改制，以 SIL Open Font License 1.1 发布，许可文本随包分发。
 
@@ -25,6 +27,13 @@ Lllllvlv Strands 由 Noto Sans SC 改制，以 SIL Open Font License 1.1 发布�
 - [Connection](death-stranding/images/45a8c7d45d41a477be0d9aa9c3c628ac25408605a0f29eece1ce261b07a31851/connection.jpg) · 0.4 MiB
 - [Lllllvlv Strands](death-stranding/images/9d121baf38404e9693e2ff114a7da20bcaa07988f80f4a9a6db35f0d5000334a/Lllllvlv-Strands.woff2) · 48 KiB
 - [SIL Open Font License 1.1](death-stranding/images/89fcb7c3bdcfafb48be9a4428f4e9f4fdbb914b8d491dc3545121715aa3d211b/Lllllvlv-Strands-OFL.txt) · 5 KiB
+- [Snowfield · Porter](death-stranding/images/83cb40f0cc9d908450bdd5fbb14afb10912afec90c97406de21a2b5e82d1d01d/snow-porter.png) · 2.4 MiB
+- [Afterimage · Window](death-stranding/images/00d8ff50d58a65a41916bc1ffe5a031bd6b2957fcd651c21e3b726f11afbc6f7/hall-window.png) · 2.0 MiB
+- [Afterimage · Lights](death-stranding/images/8bacdcef5b61ee6ffbbfbbdc17df43d8b36594b8a43e880e4ad0290998306ab5/hall-lights.png) · 1.7 MiB
+- [The Beach · Porter](death-stranding/images/1efebef65e05257faa7d0421f2de592b83bac476d03b46f5ab432611ab6b5a0b/beach-porter.png) · 2.0 MiB
+- [The Beach · Shore](death-stranding/images/2e9cf4e570360a283cb9bef06ff6f421cd7b49f5ba1910ef8b17b20724c57bed/beach-shore.png) · 2.0 MiB
+- [Path · Sign](death-stranding/images/2c3584c4fdeb8a51c6629306949ba79f07299702b359615ab6a2785f0bfc42af/path-sign.png) · 2.6 MiB
+- [Shelter · Porter](death-stranding/images/8d238e093e44a904fbbbac21997aa98236d00df212d4483380e6ee13ff02c042/rest-porter.png) · 1.9 MiB
 
 [主题清单](death-stranding/latest.json) · [开发说明](https://github.com/gok2023/Lllllvlv/blob/main/docs/themes.md)
 
