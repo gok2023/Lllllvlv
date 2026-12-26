@@ -89,6 +89,7 @@ const api: DesktopAPI = {
   saveCustomPlayer: (player) => ipcRenderer.invoke("app:save-custom-player", player),
   updateSettings: (settings) => ipcRenderer.invoke("app:settings", settings),
   control: (control) => ipcRenderer.invoke("app:control", control),
+  mpvPlayback: (file, change) => ipcRenderer.invoke("app:mpv-playback", { file, change }),
   surfaceReady: (surface) => ipcRenderer.invoke("app:surface-ready", surface),
   navigate: (action) => ipcRenderer.invoke("app:navigate", action),
   resetSession: (id) => ipcRenderer.invoke("app:reset-session", id),

@@ -140,6 +140,7 @@ export type PlaybackRecord =
   | { status: "unavailable" };
 export interface PlaybackState {
   status: "idle" | "preparing" | "playing" | "paused" | "external" | "error";
+  mpvFile?: string;
   title?: string;
   playerName?: string;
   position: number;
@@ -414,6 +415,11 @@ export interface DesktopAPI {
     >,
   ): Promise<AppState>;
   control(this: void, control: PlaybackControl): Promise<void>;
+  mpvPlayback(
+    this: void,
+    file: string,
+    change?: import("./mpv-playback").MpvAdjustment,
+  ): Promise<import("./mpv-playback").MpvDetails | null>;
   surfaceReady(this: void, surface: "servers" | "playback"): Promise<void>;
   navigate(
     this: void,

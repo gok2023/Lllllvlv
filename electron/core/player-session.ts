@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { EventEmitter } from "node:events";
 import { createServer } from "node:net";
 import { MpvIPC } from "./mpv-ipc";
+import { MpvPlayback } from "./mpv-playback";
 import { activatePlayer, iinaProcessId } from "./player-focus";
 import type { Player, PreparedMedia, PlaybackControl } from "../../src/shared/types";
 
@@ -18,6 +19,7 @@ export interface PlayerSnapshot {
 }
 export interface PlaybackSession extends EventEmitter {
   snapshot: PlayerSnapshot;
+  mpv?: MpvPlayback;
   start(media: PreparedMedia[], fullscreen: boolean, queuePending?: boolean): Promise<void>;
   enqueue(media: PreparedMedia): Promise<void>;
   completeQueue(): void;
@@ -54,6 +56,7 @@ function customArguments(template: string[], media: PreparedMedia, mpvIpc = fals
 }
 
 export class PlayerSession extends EventEmitter {
+  mpv?: MpvPlayback;
   private child?: ChildProcess;
   private ipc?: MpvIPC;
   private timer?: NodeJS.Timeout;
@@ -113,8 +116,14 @@ export class PlayerSession extends EventEmitter {
     this.modernLoadfile = !match || Number(match[1]) > 0 || Number(match[2]) >= 38;
     if (process.platform === "darwin" && this.player.kind === "mpv" && this.modernLoadfile)
       await ipc.command(["set_property", "focus-on", "all"]).catch(() => {});
+    // The first file can already be playing by the time IPC connects.
+    this.mpv = new MpvPlayback(ipc);
     ipc.on("event", (event) => {
-      if (event.event === "file-loaded") void this.poll();
+      if (event.event === "start-file" || event.event === "end-file") this.mpv = undefined;
+      if (event.event === "file-loaded") {
+        this.mpv = new MpvPlayback(ipc);
+        void this.poll();
+      }
       if (event.event === "end-file" && event.reason === "error")
         this.emit("media-error", errorToken("mediaUnreadable"));
     });
@@ -280,6 +289,7 @@ export class PlayerSession extends EventEmitter {
   private finish(): void {
     if (this.stopped) return;
     this.stopped = true;
+    this.mpv = undefined;
     clearInterval(this.timer);
     this.ipc?.close();
     // These processes belong to this session. IINA's launcher hands off to the user's app.

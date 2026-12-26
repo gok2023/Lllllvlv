@@ -30,6 +30,11 @@ export const idlePlayback: PlaybackState = {
 export class PlaybackManager extends EventEmitter {
   state: PlaybackState = structuredClone(idlePlayback);
   private player?: PlaybackSession;
+  get mpv() {
+    return this.state.status === "playing" || this.state.status === "paused"
+      ? this.player?.mpv
+      : undefined;
+  }
   private client?: PlaybackClient;
   private media: PreparedMedia[] = [];
   private current = -1;

@@ -49,6 +49,7 @@ export function createDesktopFixture() {
     return state;
   }
   const api: DesktopAPI = {
+    mpvPlayback: vi.fn(async () => null),
     jellyfinPluginsGet: vi.fn(async () => {
       throw new Error("No Jellyfin plugin fixture");
     }),

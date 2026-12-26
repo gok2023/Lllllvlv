@@ -3,13 +3,18 @@ import { serverLabel } from "../../shared/servers";
 import { Slider } from "../ui/slider";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Tabs } from "radix-ui";
+import { Input } from "../ui/input";
+import { MpvPanel } from "./MpvPanel";
 import {
   AlertCircle,
+  LocateFixed,
   ListVideo,
   LoaderCircle,
   Pause,
   Play,
+  SlidersHorizontal,
   SkipBack,
   SkipForward,
   Square,
@@ -39,7 +44,7 @@ export function PlaybackPanel({
   const playable = playback.status === "playing" || playback.status === "paused";
   const problem = error || playback.error || playback.syncError;
   return (
-    <PopupSurface className="bg-card">
+    <PopupSurface className="overflow-y-auto bg-card">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b py-3 pr-4 pl-5 [&>h1]:flex [&>h1]:items-center [&>h1]:gap-2.5 [&>h1]:text-[15px]">
         <h1>
           <ListVideo size={18} />
@@ -75,9 +80,11 @@ export function PlaybackPanel({
       )}
       {playback.queue.length || playback.status === "preparing" ? (
         <>
-          <section className="p-5 [&>p]:mt-1.5 [&>p]:text-xs">
+          <section className="shrink-0 px-5 py-4 [&>p]:mt-1.5 [&>p]:text-xs">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="min-w-0 flex-1 wrap-anywhere">{playback.title ?? t("preparing")}</h2>
+              <h2 className="line-clamp-2 min-w-0 flex-1 wrap-anywhere" title={playback.title}>
+                {playback.title ?? t("preparing")}
+              </h2>
               {server && (
                 <Button
                   variant="ghost"
@@ -184,34 +191,51 @@ export function PlaybackPanel({
             )}
           </section>
           {playback.status !== "external" && (
-            <section className="min-h-0 flex-1 overflow-auto border-t px-3 pt-4 pb-3 [&>div]:px-2 [&>div]:pb-3 [&_h2]:text-sm">
-              <div className="flex items-center justify-between gap-5 [&_p]:mt-[7px] [&>span]:text-xs [&>span]:text-muted-foreground">
-                <h2>{t("queue")}</h2>
-                <span>{t("itemCount", { count: playback.queue.length })}</span>
-              </div>
-              <ol>
-                {playback.queue.map((item, index) => (
-                  <li key={`${item.id}-${index}`}>
-                    <Button
-                      variant="ghost"
-                      className={cn(
-                        "h-auto w-full justify-start gap-3 px-2 py-3 text-left whitespace-normal [&>span]:min-w-5 [&>span]:text-[11px] [&>span]:text-muted-foreground [&>span]:tabular-nums [&>strong]:flex-1 [&>strong]:font-medium [&>strong]:wrap-anywhere",
-                        index === playback.index && "bg-accent text-primary",
-                      )}
-                      aria-current={index === playback.index ? "true" : undefined}
-                      disabled={!playable}
-                      onClick={() =>
-                        void run("jump", (desktop) => desktop.control({ action: "jump", index }))
-                      }
-                    >
-                      <span>{index + 1}</span>
-                      <strong>{item.title}</strong>
-                      {index === playback.index && <Play size={13} />}
-                    </Button>
-                  </li>
-                ))}
-              </ol>
-            </section>
+            <Tabs.Root
+              key={playable && playback.mpvFile ? "mpv" : "basic"}
+              defaultValue="queue"
+              className="flex min-h-36 flex-1 flex-col border-t"
+            >
+              <Tabs.List
+                className="flex shrink-0 items-center gap-4 border-b px-5 text-xs font-medium text-muted-foreground [&>button]:flex [&>button]:items-center [&>button]:gap-1.5 [&>button]:border-b-2 [&>button]:border-transparent [&>button]:py-2.5 [&>button]:hover:text-foreground [&>button[data-state=active]]:border-primary [&>button[data-state=active]]:text-primary"
+                aria-label={t("playbackInfo")}
+              >
+                <Tabs.Trigger value="queue">
+                  <ListVideo size={15} />
+                  {t("queue")}
+                  {!!playback.queue.length && (
+                    <span className="text-muted-foreground tabular-nums">
+                      {playback.index + 1} / {playback.queue.length}
+                    </span>
+                  )}
+                </Tabs.Trigger>
+                {playable && playback.mpvFile && (
+                  <Tabs.Trigger value="mpv">
+                    <SlidersHorizontal size={15} />
+                    {t("mpvPanel")}
+                  </Tabs.Trigger>
+                )}
+              </Tabs.List>
+              <Tabs.Content
+                value="queue"
+                className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+              >
+                <PlayQueue
+                  key={playback.queue[0]?.id}
+                  playback={playback}
+                  run={run}
+                  open={state.playbackPopupOpen}
+                />
+              </Tabs.Content>
+              <Tabs.Content
+                value="mpv"
+                className="min-h-0 flex-1 overflow-auto data-[state=inactive]:hidden"
+              >
+                {state.playbackPopupOpen && playable && playback.mpvFile && (
+                  <MpvPanel key={playback.mpvFile} file={playback.mpvFile} />
+                )}
+              </Tabs.Content>
+            </Tabs.Root>
           )}
         </>
       ) : (
@@ -222,6 +246,89 @@ export function PlaybackPanel({
         </section>
       )}
     </PopupSurface>
+  );
+}
+
+function PlayQueue({
+  playback,
+  run,
+  open,
+}: {
+  playback: AppState["playback"];
+  run: RunAction;
+  open: boolean;
+}) {
+  const { t } = useAppTranslation();
+  const [search, setSearch] = useState("");
+  const current = useRef<HTMLButtonElement>(null);
+  const playable = playback.status === "playing" || playback.status === "paused";
+  const searchable = playback.queue.length > 8;
+  const query = searchable ? search.trim().toLowerCase() : "";
+  const rows = playback.queue
+    .map((item, index) => ({ item, index }))
+    .filter(
+      ({ item, index }) =>
+        !query || String(index + 1) === query || item.title.toLowerCase().includes(query),
+    );
+  function locate() {
+    current.current?.scrollIntoView({ block: "center" });
+  }
+  useLayoutEffect(() => {
+    if (open && !query) locate();
+  }, [open, query, playback.index]);
+  return (
+    <>
+      {searchable && (
+        <div className="flex items-center gap-2 px-5 pt-2">
+          <Input
+            type="search"
+            className="h-8 text-xs"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("queueSearch")}
+            aria-label={t("queueSearch")}
+          />
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={t("queueCurrent")}
+            title={t("queueCurrent")}
+            onClick={() => {
+              setSearch("");
+              if (!query) locate();
+            }}
+          >
+            <LocateFixed />
+          </Button>
+        </div>
+      )}
+      {query && !rows.length && (
+        <p className="p-5 text-center text-xs text-muted-foreground">{t("queueNoResults")}</p>
+      )}
+      <ol className="min-h-0 flex-1 overflow-auto px-3 py-2">
+        {rows.map(({ item, index }) => (
+          <li key={`${item.id}-${index}`}>
+            <Button
+              variant="ghost"
+              className={cn(
+                "h-auto w-full justify-start gap-3 px-2 py-3 text-left whitespace-normal [&>span]:min-w-5 [&>span]:text-[11px] [&>span]:text-muted-foreground [&>span]:tabular-nums [&>strong]:flex-1 [&>strong]:font-medium [&>strong]:wrap-anywhere",
+                index === playback.index && "bg-accent text-primary",
+              )}
+              aria-current={index === playback.index ? "true" : undefined}
+              ref={index === playback.index ? current : undefined}
+              disabled={!playable}
+              onClick={() =>
+                void run("jump", (desktop) => desktop.control({ action: "jump", index }))
+              }
+            >
+              <span>{index + 1}</span>
+              <strong>{item.title}</strong>
+              {index === playback.index && <Play size={13} />}
+            </Button>
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }
 function MonitorPlaceholder() {

@@ -27,7 +27,10 @@ const DiagnosticsPage = lazyRouteComponent(settingsModule, "DiagnosticsPage");
 const AboutPage = lazyRouteComponent(settingsModule, "AboutPage");
 const LibraryPage = lazyRouteComponent(settingsModule, "LibraryPage");
 const SetupGuide = lazyRouteComponent(() => import("./components/setup/SetupGuide"), "SetupGuide");
-import { PlaybackPanel } from "./components/playback/PlaybackPanel";
+const PlaybackPanel = lazyRouteComponent(
+  () => import("./components/playback/PlaybackPanel"),
+  "PlaybackPanel",
+);
 import { ServerMenu } from "./components/servers/ServerMenu";
 import { Button } from "./components/ui/button";
 import { useApp } from "./runtime/context";

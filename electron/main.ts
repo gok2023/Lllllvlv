@@ -67,6 +67,7 @@ import {
   playerGuides,
 } from "./core/players";
 import { PlaybackManager } from "./core/playback-manager";
+import { mpvRequest } from "./core/mpv-playback";
 import { ProviderRegistry } from "./providers/registry";
 import { embyProvider } from "./providers/emby";
 import { jellyfinProvider } from "./providers/jellyfin";
@@ -760,7 +761,7 @@ function state(): AppState {
   return {
     revision: ++stateRevision,
     settings: store.value,
-    playback: playback.state,
+    playback: { ...playback.state, mpvFile: playback.mpv?.id },
     platform: process.platform as Platform,
     version: hotfix?.revision ? `${app.getVersion()} · P${hotfix.revision}` : app.getVersion(),
     updates: updates?.state ?? { status: "idle" },
@@ -2011,6 +2012,16 @@ function setupIPC() {
   });
   handle("app:control", async (input) => {
     await playback.control(controlSchema.parse(input));
+  });
+  ipcMain.handle("app:mpv-playback", async (event, input) => {
+    own(event);
+    if (!isLiveWindow(playbackPopup) || event.sender !== playbackPopup.webContents)
+      throw new UserFacingError("invalidOrigin");
+    const { file, change } = mpvRequest.parse(input);
+    const active = playback.mpv;
+    if (!playbackPopup.isVisible() || !active || active.id !== file) return null;
+    const details = await active.details(change);
+    return active === playback.mpv ? details : null;
   });
   handle("app:navigate", async (input) => {
     const action = z
