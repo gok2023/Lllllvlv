@@ -14,7 +14,7 @@
 | [Plugin Pages](https://github.com/IAmParadox27/jellyfin-plugin-pages)                      | 3.0.3.0 / ABI 10.11.11.0      | 3.0.3.0 / ABI 12.0.0.0      | 12.x 可见说明汉化；旧版保留原安装构建；依赖 File Transformation                          |
 | [Home Screen Sections](https://github.com/IAmParadox27/jellyfin-plugin-home-sections)      | 3.0.4.0 / ABI 10.11.11.0      | 定制 3.0.4.0 / ABI 12.4.0.0 | 中英文界面、混合最近添加、竖版卡片；依赖 File Transformation、Plugin Pages               |
 | [Media Bar](https://github.com/IAmParadox27/jellyfin-plugin-media-bar)                     | 3.0.2.0 / ABI 10.11.11.0      | 3.0.2.0 / ABI 12.0.0.0      | 12.x 设置页中文；旧版保留本机变体；依赖 File Transformation                              |
-| [Scoped Import](https://github.com/gok2023/jellyfin-scoped-import)                         | 定制 0.2.0.3 / ABI 10.11.11.0 | 定制 0.2.0.3 / ABI 12.4.0.0 | 原中文管理页、定向追加、新条目元数据刷新、仓储保护；无插件依赖；真实入库已获用户实际验收 |
+| [Scoped Import](https://github.com/gok2023/jellyfin-scoped-import)                         | 定制 0.2.0.3 / ABI 10.11.11.0 | 定制 0.2.0.4 / ABI 12.4.0.0 | 定向追加。新版支持单季重刮文字和图片，优先中文元数据，详情页在当前窗口打开。无插件依赖。 |
 
 以上七项共十四个独立构建。AniDB 13、TheTVDB 24、Subtitle Extract 8 在本机 12.4 为 Active，当前不在内置市场中；其上游分别为 Jellyfin 的 [anidb](https://github.com/jellyfin/jellyfin-plugin-anidb)、[tvdb](https://github.com/jellyfin/jellyfin-plugin-tvdb)、[subtitleextract](https://github.com/jellyfin/jellyfin-plugin-subtitleextract)。Jellyfin 自带的元数据插件随服务端维护，不与这些包混用。
 
@@ -47,13 +47,13 @@ Chrome 与 Lllllvlv 安装版均须验证多个轮播周期、进度归零与切
 
 ### Scoped Import 定制来源
 
-源码：`D:\TOOL\jellyfin\scoped-import`，基线 `5b667b8`，当前仍为 0.2.0.3；本机未提交修改。项目 [docs/PROJECT.md](../../../jellyfin/scoped-import/docs/PROJECT.md) 是该插件安全契约及当前状态的权威来源。10.11 使用原 SDK/依赖锁；12.4 新增 `scripts/dependencies-jf12.lock.json`、`bootstrap-jf12.ps1`、`build-jf12.ps1`，分别使用官方 12.4 引用与 .NET 10.0.404。
+Jellyfin 12.4 使用 [Scoped Import 0.2.0.4](https://github.com/gok2023/jellyfin-scoped-import/releases/tag/v0.2.0.4) 的已验收 DLL。[源码提交 4d0a71a](https://github.com/gok2023/jellyfin-scoped-import/tree/4d0a71a2fa9886a5264051d927be8055916967cf) 的 [项目说明](https://github.com/gok2023/jellyfin-scoped-import/blob/4d0a71a2fa9886a5264051d927be8055916967cf/docs/PROJECT.md) 记录写入范围与验证结果。按 `scripts/dependencies-jf12.lock.json`、`bootstrap-jf12.ps1` 和 `build-jf12.ps1` 构建。10.11.11 保留原 0.2.0.3 包。
 
 12.4 将查询仓储与持久化服务分离，且查询仓储通过工厂共享同一具体实例。适配保留该实例，在 `IItemRepository` 查询和 `IItemPersistenceService` 写入之间复用原追加保护；新图片接口为 `SaveImagesAsync`。仍核对编译 ABI、原版仓储/持久化类型并拒绝未知装饰器。`IDirectoryService` 新接口只使用既有检查清单，`Move` 明确拒绝移动媒体；独立管理页改用标准 Authorization。
 
-保留电影、剧、季、集新增对象的原单项元数据/图片刷新顺序；已有项跳过，不借兼容性维护开放任意已有记录写入，不以全库扫描兜底。目录门禁、任务锁、新 ID/父子身份核验、历史 UserData 不重挂接等限制继续适用。当前没有新增“批量修复已有媒体元数据”的能力。
+普通定向入库只追加缺失条目。单季重刮由管理员预览并确认，逐项核验所选季和实体单集，按媒体库启用的来源获取文字与图片。保留锁定字段和没有可用替代的图片。剧目、其他季、外部 ID 与观看记录保持不变。首选中文时按字段优先选取中文，提供器缺少译文时仍可能显示其他语言。
 
-本轮 12.4 编译零警告零错误，纯内存保护测试、登录/配置页测试及 DLL ABI/嵌入资源检查通过；10.11 构建亦通过编译与产物检查，未重复执行旧全套测试。生产安装后 Active、`Ready=true`，管理员 GET 成功，未认证 GET 为 401；未提交 Import、PickFolder 或元数据刷新请求，没有创建测试媒体。用户已确认真实入库、刮削及 HSS 混合时间流通过实际使用验收；自动化加载检查与用户验收分别记录。
+本机 Jellyfin 12.4 已加载对应 DLL，插件状态为 Active、`Ready=true`。Lllllvlv 已验证单季预览与取消，用户确认实机测试通过。电影和季详情在当前窗口打开。10.11.11 的新源码通过离线检查，未在旧宿主实机验收。
 
 ## 观影统计维护
 

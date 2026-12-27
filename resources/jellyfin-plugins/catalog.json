@@ -489,31 +489,31 @@
     {
       "id": "347d2c09-78a1-4697-9c3d-e23566122144",
       "name": "Scoped Import",
-      "description": "将指定路径的媒体定向添加到已有媒体库。",
-      "version": "0.2.0.3",
+      "description": "按路径追加缺失电影和剧集，或确认后仅重刮已入库的一季。",
+      "version": "0.2.0.4",
       "targetAbi": "12.4.0.0",
-      "folder": "Scoped Import JF12_0.2.0.3",
-      "importFolder": "ScopedImport_0.2.0.3",
+      "folder": "Scoped Import JF12_0.2.0.4",
+      "importFolder": "ScopedImport_0.2.0.4",
       "dependencies": [],
       "metadata": {
         "guid": "347d2c09-78a1-4697-9c3d-e23566122144",
         "name": "Scoped Import",
-        "version": "0.2.0.3",
+        "version": "0.2.0.4",
         "targetAbi": "12.4.0.0",
         "owner": "",
         "category": "",
-        "description": "将指定路径的媒体定向添加到已有媒体库。",
-        "overview": "将指定路径的媒体定向添加到已有媒体库。",
+        "description": "按路径追加缺失电影和剧集，或确认后仅重刮已入库的一季。",
+        "overview": "按路径追加缺失电影和剧集，或确认后仅重刮已入库的一季。",
         "status": "Active",
         "autoUpdate": false,
         "assemblies": ["ScopedImport.dll"]
       },
       "files": {
-        "ScopedImport.dll": "9f52d7ccbbedbf73301765524981ec334c8152cec6d484ccdb1d257b7496241c",
-        "meta.json": "c2d0a6eee0793d7e6749d082a014427852af2308079a158c6b40c014f916c7e8"
+        "ScopedImport.dll": "b1eb2d5ced41851c27627a39b7f2e1533acaaaadb29a5bfe21d6b764688db803",
+        "meta.json": "85aa52fe7dc64cc37cc71b3002701f2590598d13b5cb82a823a2ef9c9de73c03"
       },
       "nameEn": "Scoped Import",
-      "descriptionEn": "Add media from the specified paths to an existing library.",
+      "descriptionEn": "Add missing movies and episodes by path, or preview and refresh one season and its episodes.",
       "customized": true
     }
   ]

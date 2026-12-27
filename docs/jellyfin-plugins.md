@@ -2,7 +2,9 @@
 
 ## 发行资源与源码索引
 
-Windows 当前内置插件包固定为同仓库 `plugin-archives` 分支的[不可变提交](https://github.com/gok2023/Lllllvlv/tree/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts) 中的[jellyfin-plugins-windows-20261122-hss-layouts.zip](https://github.com/gok2023/Lllllvlv/blob/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts/jellyfin-plugins-windows-20261122-hss-layouts.zip)，SHA-256 由 [bundle.json](../resources/jellyfin-plugins/bundle.json) 锁定。[SOURCE-MANIFEST.md](https://github.com/gok2023/Lllllvlv/blob/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts/SOURCE-MANIFEST.md) 与 [SHA256SUMS.txt](https://github.com/gok2023/Lllllvlv/blob/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts/SHA256SUMS.txt) 记录本次 HSS 12.4 栏目布局定制及归档摘要。原 [Media Bar 归档](https://github.com/gok2023/Lllllvlv/tree/f2a699e4b94f07304b8a0af61d5869adb48ee436/20261121-mediabar-timer) 与 [2026-11-21 基础档案](https://github.com/gok2023/Lllllvlv/tree/1e0421e656eead0f437efbe994ddd83b0bebf95b/20261121) 保留；历史 `v1.2.4` 构建不移动标签或重写原文件。下载脚本仅接受固定 HTTPS 主机，限制大小并核对 ZIP 和每个文件摘要。分支名称可移动，当前构建来源以新提交 ID 为准；插件归档不是应用 Release。
+Windows 内置插件包固定到 `plugin-archives` 的[提交 3f69150](https://github.com/gok2023/Lllllvlv/tree/3f69150b3a7f6ee8afd93e92561fcde97067b326/20261228-scoped-import-0204)。下载脚本按 [bundle.json](../resources/jellyfin-plugins/bundle.json) 校验 [ZIP](https://github.com/gok2023/Lllllvlv/blob/3f69150b3a7f6ee8afd93e92561fcde97067b326/20261228-scoped-import-0204/jellyfin-plugins-windows-20261228-scoped-0204.zip) 的 SHA-256，再逐项核对文件清单。归档的 [SOURCE-MANIFEST.md](https://github.com/gok2023/Lllllvlv/blob/3f69150b3a7f6ee8afd93e92561fcde97067b326/20261228-scoped-import-0204/SOURCE-MANIFEST.md) 和 [SHA256SUMS.txt](https://github.com/gok2023/Lllllvlv/blob/3f69150b3a7f6ee8afd93e92561fcde97067b326/20261228-scoped-import-0204/SHA256SUMS.txt) 记录源码、许可与摘要。
+
+本次仅更新 Jellyfin 12.4 的 [Scoped Import 0.2.0.4](https://github.com/gok2023/jellyfin-scoped-import/releases/tag/v0.2.0.4)。其他十三个构建沿用[上一份归档](https://github.com/gok2023/Lllllvlv/tree/62e8e86acf1b7ab7d61d97e420331c328d3a108f/20261211-scoped-import-batch1)的文件。保留 [HSS](https://github.com/gok2023/Lllllvlv/tree/007b562c5976fffedb0f4d815b689ebb87f35960/20261122-hss-layouts)、[Media Bar](https://github.com/gok2023/Lllllvlv/tree/f2a699e4b94f07304b8a0af61d5869adb48ee436/20261121-mediabar-timer) 和[基础归档](https://github.com/gok2023/Lllllvlv/tree/1e0421e656eead0f437efbe994ddd83b0bebf95b/20261121)。插件归档和应用版本独立发布。
 
 目录现同时提供 Windows x64 的 Jellyfin 10.11.x 与 12.x 独立构建；当前清单和定制迁移入口见 [长期维护文档](jellyfin-maintenance.md)。以下原始盘点基于 Jellyfin 10.11.11。服务使用 `--datadir` 指向独立数据目录，盘点取其 `plugins` 下的 10 个 Active 插件。Lllllvlv 内置目录收录 Fanart、File Transformation、Home Screen Sections、Media Bar、Playback Reporting、Plugin Pages 和 Scoped Import。锁定 GUID、插件版本、Jellyfin 目标 ABI、插件间依赖、发布文件清单和 SHA-256 见 [catalog.json](../resources/jellyfin-plugins/catalog.json)。
 
@@ -87,8 +89,8 @@ Fanart 的本机配置为空，Scoped Import 没有同类插件配置文件。Pl
 
 当前市场为七个官方英文名称、十四个独立构建。目标版本矩阵、HSS 混合时间流移植、Scoped Import 12.4 适配与配置保留规则统一维护在 [jellyfin-maintenance.md](jellyfin-maintenance.md)，不以插件版本号代替目标 ABI。
 
-12.x 官方 ZIP 的原始摘要与本地汉化文件摘要见 catalog.json。汉化词表位于 resources/jellyfin-plugins/localization，处理脚本为 scripts/jellyfin-localize-pages.py 与 scripts/jellyfin-localize-plugins.ps1；显示文本汉化保留，名称恢复官方英文，GUID、页面路由、选项值和配置键不变。HSS 定制构建及对应源码补丁已纳入，旧 10.11 构建保留。Scoped Import 0.2.0.3 的新旧 ABI 包独立保存。
+12.x 官方 ZIP 的原始摘要与本地汉化文件摘要见 catalog.json。汉化词表位于 resources/jellyfin-plugins/localization，处理脚本为 scripts/jellyfin-localize-pages.py 与 scripts/jellyfin-localize-plugins.ps1；显示文本汉化保留，名称恢复官方英文，GUID、页面路由、选项值和配置键不变。HSS 定制构建及对应源码补丁已纳入，旧 10.11 构建保留。Scoped Import 在 Jellyfin 12.4 使用 0.2.0.4，在 10.11.11 保留 0.2.0.3。
 
-本轮源码管理器对正式 12.4 的只读查询返回 admin、七个兼容包、完整依赖、已安装版本及 ABI。八项多构建/依赖/配置回归、TypeScript 检查和源码前后端构建通过，十四个本地白名单包通过文件哈希校验。Scoped Import 已安装 Active、Ready=true；真实入库等待用户手动验收。没有更换 Lllllvlv 安装版或推送 GitHub，没有新增统计同步或媒体扫描。
+此前源码管理器对正式 12.4 的只读查询返回 admin、七个兼容包、完整依赖、已安装版本及 ABI。八项多构建/依赖/配置回归、TypeScript 检查和源码前后端构建通过，十四个本地白名单包通过文件哈希校验。Scoped Import 已安装 Active、Ready=true；用户已确认 12.4 版实机测试通过。此次只同步内置资源，未发布应用新版本。
 
 本文前面的 10.11 审计及来源记录属于历史证据，不能替代当前构建矩阵或外推完整功能验收。开发数据目录 .local 含真实档案副本，不提交；payload 仍按原规则本地保存，公开分发须连同对应源码及许可材料维护。
