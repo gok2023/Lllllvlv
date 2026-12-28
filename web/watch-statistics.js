@@ -72,6 +72,11 @@
         else window.location.reload();
         return;
       }
+      if (event.data.event === "recap-closed") {
+        recapOpen = false;
+        if (event.data.restoreFocus) $("recapBtn").focus({ preventScroll: true });
+        return;
+      }
       if (event.data.event === "status") {
         showSyncStatus(event.data.status || {});
         return;
@@ -117,6 +122,8 @@
       });
     return {
       getWatchStatistics: () => call("getWatchStatistics"),
+      openWatchItem: (input) => call("openWatchItem", input),
+      showWatchRecap: (data, opening) => call("showWatchRecap", data, opening),
       linkWatchMedia: (input) => call("linkWatchMedia", input),
       listWatchIdentityCases: () => call("listWatchIdentityCases"),
       searchWatchIdentityTargets: (input) => call("searchWatchIdentityTargets", input),
@@ -312,6 +319,8 @@
           Number.isFinite(+r.start) && r.seconds > 0 && (!state.excludeShort || r.seconds >= 120),
       );
   let mediaMapCache = new Map();
+  let linkedItems = new Set();
+  let recapOpen = false;
   function selectedRecords() {
     const [lo, hi] = bounds();
     const focusDay = state.focus?.type === "day" ? new Date(state.focus.value + "T00:00:00") : null;
@@ -1512,6 +1521,28 @@
       cell.querySelector("i").style.transform = `scaleX(${seconds / top})`;
     });
   }
+  async function openSeries(button, series) {
+    const scope = state.snapshot.itemLinks?.scope;
+    if (!scope || button.getAttribute("aria-busy") === "true") return;
+    const response = $("seriesResponse");
+    response.textContent = "";
+    button.setAttribute("aria-busy", "true");
+    try {
+      const result = await api.openWatchItem({ scope, itemId: series.id });
+      if (!button.isConnected || state.snapshot.itemLinks?.scope !== scope) return;
+      response.textContent =
+        {
+          missing: "Jellyfin 中已找不到这部剧，请重新同步后再试。",
+          session: "请在「服务」中确认当前 Jellyfin 登录，再返回统计。",
+          offline: "暂时无法连接 Jellyfin，请稍后再试。",
+          busy: "正在打开上一部作品。",
+        }[result?.status] || "";
+    } catch {
+      if (button.isConnected) response.textContent = "暂时无法打开 Jellyfin，请稍后再试。";
+    } finally {
+      button.removeAttribute("aria-busy");
+    }
+  }
   function renderSeries() {
     const all = state.snapshot?.media || [],
       episodes = all.filter((m) => m.type === "Episode" && m.seriesId),
@@ -1569,6 +1600,7 @@
     state.seriesPage = Math.min(state.seriesPage, pages);
     const visible = items.slice((state.seriesPage - 1) * 5, state.seriesPage * 5),
       el = $("seriesList");
+    $("seriesResponse").textContent = "";
     el.replaceChildren();
     for (const s of visible) {
       const row = document.createElement("div");
@@ -1576,9 +1608,6 @@
       row.dataset.statKey = s.id;
       const picked = state.focus?.type === "series" && state.focus.value === s.id;
       row.classList.toggle("is-picked", picked);
-      row.setAttribute("aria-pressed", String(picked));
-      row.tabIndex = 0;
-      row.role = "button";
       const ordered = s.episodes.sort(
         (a, b) =>
           (a.seasonNumber ?? 0) - (b.seasonNumber ?? 0) ||
@@ -1588,14 +1617,33 @@
       const cells = ordered
         .map((ep, i) => `<i class="${ep.played ? "done" : i === current ? "current" : ""}"></i>`)
         .join("");
-      row.innerHTML = `<div class="series-top"><span class="series-name">${esc(s.name)}</span><span class="series-num">${s.watched} / ${s.total} 集</span></div><div class="series-cells" style="--series-columns:${Math.min(s.total, 50)}">${cells}</div><div class="series-bottom"><span>${esc(s.library)} · ${last.has(s.id) ? "最近观看 " + dayKey(last.get(s.id)) : "暂无播放记录"}</span><span>${s.watched === s.total ? "已看完" : "还有 " + (s.total - s.watched) + " 集未观看"}</span></div>`;
-      row.onclick = () => setFocus("series", s.id, s.name);
-      row.onkeydown = (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          row.click();
-        }
+      const progress =
+        s.watched === s.total ? "已看完" : "还有 " + (s.total - s.watched) + " 集未观看";
+      row.innerHTML = `<div class="series-top"><button type="button" class="series-name series-filter" aria-pressed="${picked}"><bdi>${esc(s.name)}</bdi></button><span class="series-num">${s.watched} / ${s.total} 集</span></div><div class="series-cells" style="--series-columns:${Math.min(s.total, 50)}">${cells}</div><div class="series-bottom"><span>${esc(s.library)} · ${last.has(s.id) ? "最近观看 " + dayKey(last.get(s.id)) : "暂无播放记录"}</span></div>`;
+      const filter = row.querySelector(".series-filter");
+      filter.setAttribute(
+        "aria-label",
+        `按《${s.name}》筛选统计，已看 ${s.watched} 集，共 ${s.total} 集`,
+      );
+      filter.onclick = (event) => {
+        setFocus("series", s.id, s.name);
+        if (event.detail === 0)
+          [...el.children]
+            .find((entry) => entry.dataset.statKey === s.id)
+            ?.querySelector(".series-filter")
+            ?.focus({ preventScroll: true });
       };
+      const linked = linkedItems.has(s.id);
+      const action = document.createElement(linked ? "button" : "span");
+      action.textContent = progress;
+      if (linked) {
+        action.type = "button";
+        action.className = "series-open";
+        action.title = "在 Jellyfin 中打开剧集详情";
+        action.setAttribute("aria-label", `${progress}，在 Jellyfin 中打开《${s.name}》剧集详情`);
+        action.onclick = () => void openSeries(action, s);
+      }
+      row.querySelector(".series-bottom").append(action);
       el.append(row);
     }
     if (!visible.length) el.innerHTML = '<div class="muted-box">暂无剧集</div>';
@@ -1603,7 +1651,12 @@
     $("seriesPrev").disabled = state.seriesPage === 1;
     $("seriesNext").disabled = state.seriesPage === pages;
     $("seriesHint").textContent =
-      `共 ${items.length} 部 · 每页 5 部；进度来自 Jellyfin 当前观看状态。`;
+      `共 ${items.length} 部 · 每页 5 部 · 进度来自 Jellyfin 当前观看状态。` +
+      (visible.some((s) => linkedItems.has(s.id))
+        ? "点击卡片筛选，点击右下角箭头查看剧集。"
+        : visible.length && !state.snapshot.itemLinks
+          ? "登录对应的 Jellyfin 服务后可打开详情。"
+          : "");
     document
       .querySelectorAll("[data-series]")
       .forEach((b) => b.classList.toggle("active", b.dataset.series === state.seriesMode));
@@ -1831,6 +1884,71 @@
   }
   $("librarySave").onclick = () => void submitLibrary($("librarySelect").value);
   $("libraryReset").onclick = () => void submitLibrary(null);
+  // The activity list has already applied date, focus, short-play and session rules.
+  // Never turn a clipped midnight boundary or an estimated duration into a start time.
+  function prepareRecap(activities) {
+    const scenes = [];
+    for (let i = activities.length - 1; i >= 0; i--) {
+      let scene;
+      const episodes = new Set();
+      for (const record of activities[i].records) {
+        if (
+          +record.start !== +record.clippedStart ||
+          !["Movie", "Episode", "Series"].includes(record.type)
+        )
+          continue;
+        const work = String(record.seriesId || record.itemId);
+        const type = record.type === "Movie" ? "Movie" : "Series";
+        const seasonNumber = record.media?.seasonNumber;
+        const day = dayKey(record.start);
+        if (
+          !scene ||
+          scene.work !== work ||
+          scene.seasonNumber !== seasonNumber ||
+          dayKey(new Date(scene.at)) !== day
+        ) {
+          const title = mediaMapCache.get(work)?.name || record.media?.seriesName || record.name;
+          scene = {
+            key: `${+record.start}@${work}`,
+            work,
+            title,
+            at: +record.start,
+            linked: linkedItems.has(work),
+            type,
+            seasonNumber,
+            episodeNumber: record.media?.episodeNumber,
+            episodes: 0,
+            seconds: 0,
+          };
+          episodes.clear();
+          scenes.push(scene);
+        }
+        if (record.type === "Episode") episodes.add(record.itemId);
+        scene.episodes = episodes.size;
+        scene.seconds += record.clippedSeconds;
+      }
+    }
+    const period = [$("rangeHint").textContent.replace(/^统计时间：/, ""), state.focus?.label]
+      .filter(Boolean)
+      .join(" · ");
+    const data = { scope: state.snapshot.itemLinks?.scope, period, scenes };
+    const button = $("recapBtn");
+    button.disabled = !scenes.length;
+    button.title = scenes.length
+      ? "回顾当前筛选内的真实开播记录"
+      : "当前筛选内没有开播记录，估算时长不参与回顾";
+    const show = (opening) => {
+      void api.showWatchRecap(data, opening).catch(() => {
+        recapOpen = false;
+        $("refreshStatus").textContent = "暂时无法打开观影回顾，请稍后重试。";
+      });
+    };
+    button.onclick = () => {
+      recapOpen = true;
+      show(true);
+    };
+    if (recapOpen) show(false);
+  }
   function render() {
     if (!state.snapshot) return;
     const unresolved = identityCases.filter((ticket) =>
@@ -1893,6 +2011,7 @@
           ? "暂无可用历史补录。"
           : "";
     renderOverview(records, combined, parts, activities);
+    prepareRecap(activities);
     renderReview();
     renderCalendar(parts);
     renderHabits(parts);
@@ -2099,6 +2218,7 @@
     )
       invalidateWatchPreview();
     state.snapshot = result;
+    linkedItems = new Set(result.itemLinks?.ids);
     if (restoreSettings) {
       state.gap = num(result.settings?.gapMinutes) || 15;
       state.excludeShort = !!result.settings?.excludeShort;

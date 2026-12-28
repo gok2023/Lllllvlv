@@ -103,6 +103,7 @@ import { CinemaUpdates } from "./core/cinema-updates";
 import { cinemaActions, cinemaPlayerId } from "../src/shared/mpv-cinema";
 import { upgradeIssue } from "./core/windows-upgrade";
 import { WatchStatisticsStore, watchLinkSafeErrors } from "./core/watch-statistics";
+import { WatchItems } from "./core/watch-items";
 import { WatchStatisticsPathLocator } from "./core/watch-statistics-path";
 import { JellyfinPluginManager } from "./core/jellyfin-plugins";
 import { pluginVersion } from "./core/jellyfin-plugin-files";
@@ -224,6 +225,7 @@ async function jellyfinPluginSessionToken(server: Server, jellyfinId: string) {
   }
 }
 const watchStatistics = new WatchStatisticsStore(userDataPath, watchPathLocator);
+const watchItems = new WatchItems();
 let watchRefresh: Promise<unknown> | undefined;
 let watchRefreshMode: "full" | "incremental" | "import" | undefined;
 let watchRefreshScope: string | undefined;
@@ -329,6 +331,7 @@ async function watchIdentity() {
     watchSignedOutServerId = server.id;
     if (watchAuth?.serverId === server.id) {
       watchAuth = undefined;
+      watchItems.reset();
       if (isLiveWindow(window)) window.webContents.send("app:watch-statistics-updated", null);
     }
   }
@@ -344,6 +347,7 @@ async function watchIdentity() {
     watchSignedOutServerId = server.id;
     if (watchAuth?.serverId === server.id) {
       watchAuth = undefined;
+      watchItems.reset();
       if (isLiveWindow(window)) window.webContents.send("app:watch-statistics-updated", null);
     }
   }
@@ -354,6 +358,7 @@ async function watchIdentity() {
       watchSignedOutServerId = server.id;
       if (watchAuth?.serverId === server.id) {
         watchAuth = undefined;
+        watchItems.reset();
         if (isLiveWindow(window)) window.webContents.send("app:watch-statistics-updated", null);
       }
     }
@@ -364,6 +369,7 @@ async function watchIdentity() {
   const previousWatchUserId = watchAuth?.auth.userId;
   watchAuth = { serverId: server.id, auth };
   if (previousWatchServerId !== server.id || previousWatchUserId !== auth.userId) {
+    watchItems.reset();
     publish();
     if (isLiveWindow(window)) window.webContents.send("app:watch-statistics-updated", null);
   }
@@ -385,6 +391,13 @@ async function watchIdentity() {
   await watchBinding;
   return { server, auth };
 }
+function watchItemView(snapshot: WatchStatisticsSnapshot | null, userId: string) {
+  const server = selectedWatchServer();
+  if (!snapshot || !server || server.id !== snapshot.serverId) return null;
+  if (watchAuth?.serverId !== server.id) return { ...snapshot, itemLinks: undefined };
+  if (watchAuth.auth.userId !== userId || watchSignedOutServerId === server.id) return null;
+  return watchItems.present(snapshot, server, userId);
+}
 async function publishWatch(snapshot: WatchStatisticsSnapshot, userId: string) {
   if (!isLiveWindow(window)) return;
   try {
@@ -402,7 +415,7 @@ async function publishWatch(snapshot: WatchStatisticsSnapshot, userId: string) {
       watchAuth?.serverId === snapshot.serverId &&
       watchAuth.auth.userId === userId
     )
-      window.webContents.send("app:watch-statistics-updated", view);
+      window.webContents.send("app:watch-statistics-updated", watchItemView(view, userId));
   } catch (error) {
     log(`观影统计更新事件失败：${String(error)}`);
   }
@@ -1388,7 +1401,48 @@ function setupIPC() {
     const server = watchServer();
     await watchIdentity().catch(() => {});
     const userId = await watchUserId(server.id);
-    return userId ? watchStatistics.getView(server.id, userId) : null;
+    return userId ? watchItemView(await watchStatistics.getView(server.id, userId), userId) : null;
+  });
+  handle("app:watch-statistics-item", async (input) => {
+    const request = z
+      .object({
+        scope: z.string().uuid(),
+        itemId: z.string().regex(/^[a-f0-9]{32}$/i),
+        action: z.enum(["open", "poster", "cancel"]),
+        requestId: z.string().uuid().optional(),
+        seasonNumber: z.number().int().nonnegative().optional(),
+      })
+      .strict()
+      .parse(input);
+    const server = selectedWatchServer();
+    const auth = watchAuth?.auth;
+    if (!server || !auth) return { status: "session" };
+    const stillCurrent = () =>
+      page === "settings" &&
+      settingsPage === "statistics" &&
+      selectedWatchServer()?.id === server.id &&
+      selectedWatchServer()?.url === server.url &&
+      watchSignedOutServerId !== server.id &&
+      watchAuth?.serverId === server.id &&
+      watchAuth.auth.userId === auth.userId &&
+      watchAuth.auth.token === auth.token &&
+      new URL(auth.baseUrl).origin === new URL(server.url).origin;
+    if (!stillCurrent()) return { status: "session" };
+    try {
+      return await watchItems.request(
+        request,
+        {
+          server,
+          userId: auth.userId,
+          token: auth.token,
+          fetcher: browserFetcher(session.fromPartition(servicePartition(server)), server.url),
+        },
+        stillCurrent,
+        (url) => openServer(server.id, url),
+      );
+    } catch {
+      return { status: "offline" };
+    }
   });
   handle("app:watch-statistics-correct-library", async (input) => {
     const parsed = z
@@ -1410,7 +1464,7 @@ function setupIPC() {
       parsed.remember,
     );
     await publishWatch(snapshot, userId);
-    return snapshot;
+    return watchItemView(snapshot, userId);
   });
   handle("app:watch-statistics-link-media", async (input) => {
     const parsed = z
@@ -1427,7 +1481,7 @@ function setupIPC() {
       parsed.toItemId,
     );
     await publishWatch(snapshot, userId);
-    return snapshot;
+    return watchItemView(snapshot, userId);
   });
   const watchIdentityDecisionSchema = z
     .object({
@@ -1476,7 +1530,7 @@ function setupIPC() {
       parsed.previewToken,
     );
     await publishWatch(snapshot, userId);
-    return snapshot;
+    return watchItemView(snapshot, userId);
   });
   handle("app:watch-statistics-status", () => watchStatus());
   const batchReviewSchema = z.object({
@@ -1518,7 +1572,7 @@ function setupIPC() {
     if (!userId) throw new Error("请先在「服务」中登录 Jellyfin");
     const snapshot = await watchStatistics.review(server.id, userId, parsed);
     if (snapshot) await publishWatch(snapshot, userId);
-    return snapshot;
+    return watchItemView(snapshot, userId);
   });
   handle("app:watch-statistics-path-status", () => {
     const server = watchServer();
@@ -1562,7 +1616,9 @@ function setupIPC() {
     if (!userId) throw new Error("请先在「服务」中登录 Jellyfin");
     const snapshot = await watchStatistics.settings(server.id, userId, settings);
     if (snapshot) await publishWatch(snapshot, userId);
-    return snapshot ? watchStatistics.getView(server.id, userId) : null;
+    return snapshot
+      ? watchItemView(await watchStatistics.getView(server.id, userId), userId)
+      : null;
   });
   handle("app:watch-statistics-import-preview", async () => {
     const generation = ++watchImportGeneration;
@@ -1632,7 +1688,10 @@ function setupIPC() {
     }
     await publishWatch(snapshot, targetUserId);
     void syncWatch("incremental").catch((error) => log(String(error)));
-    return (await watchStatistics.getView(server.id, targetUserId)) ?? snapshot;
+    return watchItemView(
+      (await watchStatistics.getView(server.id, targetUserId)) ?? snapshot,
+      targetUserId,
+    );
   });
   handle("app:watch-statistics-export", async () => {
     const server = watchServer();
@@ -1848,6 +1907,7 @@ function setupIPC() {
       .parse(input);
     page = request.page;
     if (request.section) settingsPage = request.section;
+    if (page !== "settings" || settingsPage !== "statistics") watchItems.cancelPending();
     shown = page === "library";
     hidePlaybackPopup();
     hideServerPopup();

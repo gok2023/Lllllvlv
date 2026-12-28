@@ -1369,6 +1369,22 @@
               天 <button data-period="custom" type="button">应用</button></label
             >
           </div>
+          <button class="soft-btn" id="recapBtn" type="button" aria-haspopup="dialog" disabled>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.65"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 7v12h16V7ZM4 7l15-4M9 6l-2-2m8 .5-2-2M9 7l2 3m4-3 2 3M4 10h16" />
+            </svg>
+            观影回顾
+          </button>
           <button class="soft-btn" id="refreshBtn" type="button">重新同步</button
           ><button class="soft-btn" id="exportBtn" type="button">导出数据</button
           ><button class="soft-btn" id="importBtn" type="button">导入数据</button
@@ -1582,6 +1598,7 @@
               </div>
             </div>
             <div id="seriesList" class="series-list"></div>
+            <p class="hint screen-only" id="seriesResponse" role="status"></p>
             <div class="series-tools screen-only">
               <div class="series-tabs" id="seriesTabs" aria-label="剧集状态筛选">
                 <button data-series="all" class="active">全部</button

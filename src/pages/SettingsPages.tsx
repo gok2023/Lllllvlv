@@ -14,7 +14,17 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { WatchRecapData } from "../shared/watch-recap";
 import { cn } from "../lib/utils";
 import { Button } from "../components/ui/button";
 import { Switch } from "../components/ui/switch";
@@ -507,10 +517,33 @@ export function GeneralPage() {
 export function StatisticsPage() {
   return null;
 }
+const WatchRecap = lazy(() => import("../components/statistics/WatchRecap"));
+
 export function StatisticsFrame({ visible }: { visible: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const [recap, setRecap] = useState<WatchRecapData | null>(null);
   const { runtime, state } = useApp();
   const serverId = state.watchStatisticsServerId;
+  const closeRecap = useCallback((restoreFocus = true) => {
+    setRecap(null);
+    frame.current?.contentWindow?.postMessage(
+      { channel: "watch-statistics", event: "recap-closed", restoreFocus },
+      "*",
+    );
+  }, []);
+  const canOpen = useEffectEvent(() => visible);
+  const recapActive = !!recap;
+  useEffect(() => {
+    if (!recapActive) return;
+    return runtime.subscribe((next) => {
+      if (
+        next.page !== "settings" ||
+        next.settingsPage !== "statistics" ||
+        next.watchStatisticsServerId !== serverId
+      )
+        closeRecap(false);
+    });
+  }, [runtime, serverId, recapActive, closeRecap]);
   const theme = resolveVisualTheme(state.settings.visualTheme);
   const background = state.settings.visualBackground;
   const artwork = state.elysium?.installed?.backgrounds;
@@ -558,6 +591,7 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
     let active = true;
     const unsubscribe = runtime.api.onWatchStatisticsUpdated((snapshot) => {
       if (snapshot && snapshot.serverId !== serverId) return;
+      if (!snapshot) closeRecap(false);
       frame.current?.contentWindow?.postMessage(
         { channel: "watch-statistics", event: "updated", snapshot },
         "*",
@@ -598,6 +632,20 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
           case "getWatchStatistics":
             operation = runtime.api.getWatchStatistics();
             break;
+          case "openWatchItem":
+            if (!canOpen()) {
+              reply({ result: { status: "session" } });
+              return;
+            }
+            operation = runtime.api.watchItem({ ...message.args?.[0], action: "open" });
+            break;
+          case "showWatchRecap": {
+            const [data, opening] = message.args;
+            if (!canOpen() || !data?.scenes?.length) closeRecap(false);
+            else setRecap((current) => (opening || current ? data : null));
+            reply({ result: true });
+            return;
+          }
           case "linkWatchMedia":
             operation = runtime.api.linkWatchMedia(message.args?.[0]);
             break;
@@ -668,7 +716,7 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
       unsubscribe();
       unsubscribeStatus();
     };
-  }, [runtime, serverId]);
+  }, [runtime, serverId, closeRecap]);
   useEffect(() => {
     if (visible)
       frame.current?.contentWindow?.postMessage(
@@ -691,6 +739,16 @@ export function StatisticsFrame({ visible }: { visible: boolean }) {
         onLoad={syncVisualTheme}
         className="min-h-0 w-full flex-1 rounded-lg border border-border bg-background"
       />
+      {visible && recap && (
+        <Suspense fallback={null}>
+          <WatchRecap
+            key={recap.scope ?? "offline"}
+            data={recap}
+            watchItem={runtime.api.watchItem}
+            onClose={closeRecap}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

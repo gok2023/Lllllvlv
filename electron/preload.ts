@@ -21,6 +21,7 @@ const api: DesktopAPI = {
   jellyfinPluginsThoroughCancel: (serverId) =>
     ipcRenderer.invoke("jellyfin-plugins:thorough-cancel", serverId),
   getWatchStatistics: () => ipcRenderer.invoke("app:watch-statistics"),
+  watchItem: (request) => ipcRenderer.invoke("app:watch-statistics-item", request),
   correctWatchLibrary: (input) => ipcRenderer.invoke("app:watch-statistics-correct-library", input),
   linkWatchMedia: (input) => ipcRenderer.invoke("app:watch-statistics-link-media", input),
   listWatchIdentityCases: () => ipcRenderer.invoke("app:watch-identity-cases"),
@@ -44,7 +45,7 @@ const api: DesktopAPI = {
   onWatchStatisticsUpdated: (callback) => {
     const listener = (
       _event: unknown,
-      snapshot: import("../src/shared/watch-statistics").WatchStatisticsSnapshot | null,
+      snapshot: import("../src/shared/watch-statistics").WatchStatisticsView | null,
     ) => callback(snapshot);
     ipcRenderer.on("app:watch-statistics-updated", listener);
     return () => ipcRenderer.removeListener("app:watch-statistics-updated", listener);

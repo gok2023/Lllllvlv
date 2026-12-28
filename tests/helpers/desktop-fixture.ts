@@ -69,6 +69,7 @@ export function createDesktopFixture() {
     jellyfinPluginsThoroughContinue: vi.fn(async () => null),
     jellyfinPluginsThoroughCancel: vi.fn(async () => null),
     getWatchStatistics: vi.fn(async () => null),
+    watchItem: vi.fn(async () => ({ status: "missing" as const })),
     chooseDataDirectory: vi.fn(async () => null),
     migrateDataDirectory: vi.fn(async () => {}),
     correctWatchLibrary: vi.fn(async () => {

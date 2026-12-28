@@ -171,6 +171,22 @@ export interface WatchStatisticsSettings {
   excludeShort: boolean;
   rewatchMinutes?: number;
 }
+/** Renderer-only capabilities. Never stored in a watch archive. */
+export interface WatchItemRequest {
+  scope: string;
+  itemId: string;
+  action: "open" | "poster" | "cancel";
+  requestId?: string;
+  seasonNumber?: number;
+}
+export type WatchItemResult =
+  | { status: "opened" | "missing" | "session" | "offline" | "busy" | "cancelled" }
+  | { status: "poster"; src: string; season: boolean };
+
+export interface WatchStatisticsView extends WatchStatisticsSnapshot {
+  /** Added by the main process only when presenting the current catalog. */
+  itemLinks?: { scope: string; ids: string[] };
+}
 export interface WatchStatisticsSnapshot {
   serverId: string;
   refreshedAt: string;

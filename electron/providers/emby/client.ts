@@ -13,6 +13,16 @@ import { ServerAccessError } from "../types";
 import { assertServerUrl } from "../playback-request";
 export type { Fetcher } from "../types";
 
+export function mediaBrowserItemUrl(
+  webBaseUrl: string,
+  protocol: "emby" | "jellyfin",
+  itemId: string,
+  serverId: string,
+): string {
+  const params = new URLSearchParams({ id: itemId, serverId });
+  return `${webBaseUrl.replace(/\/$/, "")}/web/index.html${protocol === "jellyfin" ? "#/details" : "#!/item"}?${params}`;
+}
+
 export class EmbyClient implements PlaybackClient {
   private pausedSessions = new Map<string, boolean>();
   private accessError?: ServerAccessError;
@@ -31,8 +41,7 @@ export class EmbyClient implements PlaybackClient {
     const serverId =
       this.auth.serverId ?? (await this.request<{ Id: string }>("System/Info/Public")).Id;
     if (!serverId) throw new UserFacingError("serverMissing");
-    const params = new URLSearchParams({ id: itemId, serverId });
-    return `${this.webBaseUrl.replace(/\/$/, "")}/web/index.html${this.protocol === "jellyfin" ? "#/details" : "#!/item"}?${params}`;
+    return mediaBrowserItemUrl(this.webBaseUrl, this.protocol, itemId, serverId);
   }
   private authorization(): string {
     const quote = (value: string) => value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');

@@ -279,17 +279,19 @@ export interface DesktopAPI {
     this: void,
     serverId: string,
   ): Promise<import("./jellyfin-plugins").JellyfinThoroughUninstallState | null>;
-  getWatchStatistics(
+  getWatchStatistics(this: void): Promise<import("./watch-statistics").WatchStatisticsView | null>;
+  watchItem(
     this: void,
-  ): Promise<import("./watch-statistics").WatchStatisticsSnapshot | null>;
+    request: import("./watch-statistics").WatchItemRequest,
+  ): Promise<import("./watch-statistics").WatchItemResult>;
   correctWatchLibrary(
     this: void,
     input: { recordId: string; libraryId: string | null; remember: boolean },
-  ): Promise<import("./watch-statistics").WatchStatisticsSnapshot>;
+  ): Promise<import("./watch-statistics").WatchStatisticsView>;
   linkWatchMedia(
     this: void,
     input: { fromItemId: string; toItemId: string },
-  ): Promise<import("./watch-statistics").WatchStatisticsSnapshot>;
+  ): Promise<import("./watch-statistics").WatchStatisticsView>;
   listWatchIdentityCases(this: void): Promise<import("./watch-statistics").WatchIdentityTicket[]>;
   searchWatchIdentityTargets(
     this: void,
@@ -305,11 +307,11 @@ export interface DesktopAPI {
       decision: import("./watch-statistics").WatchIdentityDecisionInput;
       previewToken: string;
     },
-  ): Promise<import("./watch-statistics").WatchStatisticsSnapshot>;
+  ): Promise<import("./watch-statistics").WatchStatisticsView>;
   reviewWatchStatistics(
     this: void,
     input: import("./watch-statistics").WatchReviewAction,
-  ): Promise<import("./watch-statistics").WatchStatisticsSnapshot | null>;
+  ): Promise<import("./watch-statistics").WatchStatisticsView | null>;
   previewWatchStatisticsReview(
     this: void,
     input: import("./watch-statistics").WatchBatchReviewInput,
@@ -333,18 +335,18 @@ export interface DesktopAPI {
   saveWatchStatisticsSettings(
     this: void,
     settings: import("./watch-statistics").WatchStatisticsSettings,
-  ): Promise<import("./watch-statistics").WatchStatisticsSnapshot | null>;
+  ): Promise<import("./watch-statistics").WatchStatisticsView | null>;
   previewWatchStatisticsImport(
     this: void,
   ): Promise<import("./watch-statistics").WatchStatisticsImportPreview | null>;
   importWatchStatistics(
     this: void,
     mode: "replace" | "merge",
-  ): Promise<import("./watch-statistics").WatchStatisticsSnapshot>;
+  ): Promise<import("./watch-statistics").WatchStatisticsView>;
   exportWatchStatistics(this: void): Promise<string | null>;
   onWatchStatisticsUpdated(
     this: void,
-    callback: (snapshot: import("./watch-statistics").WatchStatisticsSnapshot | null) => void,
+    callback: (snapshot: import("./watch-statistics").WatchStatisticsView | null) => void,
   ): () => void;
   onWatchStatisticsStatus(
     this: void,
