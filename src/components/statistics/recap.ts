@@ -1,12 +1,12 @@
 import type { WatchScene } from "../../shared/watch-recap";
 
 export const editions = [
-  { id: "night", name: "夜航", cue: "星轨与海面，静静显影" },
-  { id: "scroll", name: "长卷", cue: "水墨远山，从右向左展卷" },
-  { id: "premiere", name: "首映", cue: "电影节海报，斜切换场" },
-  { id: "bloom", name: "花信", cue: "纸剪花叶，轻轻翻页" },
-  { id: "court", name: "星庭", cue: "八角星纹与拱门，层层开合" },
-  { id: "paper", name: "留白", cue: "细线与留白，安静换页" },
+  { id: "night", name: "夜航", cue: "希德笔下的月光海岸，静静显影" },
+  { id: "scroll", name: "长卷", cue: "米友仁《云山图》，从右向左展卷" },
+  { id: "premiere", name: "首映", cue: "洛特雷克的剧场海报，斜切换场" },
+  { id: "bloom", name: "花信", cue: "梵高的鸢尾花，轻轻翻页" },
+  { id: "court", name: "星庭", cue: "尼沙普尔的星形瓷砖，层层开合" },
+  { id: "paper", name: "留白", cue: "圆山应举的白鹭，安静换页" },
 ] as const;
 export type Edition = (typeof editions)[number]["id"];
 export type Axis = "date" | "clock" | "echo";
@@ -31,6 +31,7 @@ function moment(scene: WatchScene) {
   return {
     ...scene,
     monthDay,
+    month: d.getMonth(),
     year,
     date: `${year}.${monthDay}`,
     // Civil day difference, including across a daylight saving change.

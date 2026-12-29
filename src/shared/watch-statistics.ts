@@ -176,6 +176,7 @@ export interface WatchItemRequest {
   scope: string;
   itemId: string;
   action: "open" | "poster" | "cancel";
+  size?: "wall";
   requestId?: string;
   seasonNumber?: number;
 }

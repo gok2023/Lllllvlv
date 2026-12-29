@@ -104,6 +104,7 @@ import { cinemaActions, cinemaPlayerId } from "../src/shared/mpv-cinema";
 import { upgradeIssue } from "./core/windows-upgrade";
 import { WatchStatisticsStore, watchLinkSafeErrors } from "./core/watch-statistics";
 import { WatchItems } from "./core/watch-items";
+import { serveRecapArt } from "./core/recap-art";
 import { WatchStatisticsPathLocator } from "./core/watch-statistics-path";
 import { JellyfinPluginManager } from "./core/jellyfin-plugins";
 import { pluginVersion } from "./core/jellyfin-plugin-files";
@@ -1409,6 +1410,7 @@ function setupIPC() {
         scope: z.string().uuid(),
         itemId: z.string().regex(/^[a-f0-9]{32}$/i),
         action: z.enum(["open", "poster", "cancel"]),
+        size: z.literal("wall").optional(),
         requestId: z.string().uuid().optional(),
         seasonNumber: z.number().int().nonnegative().optional(),
       })
@@ -2623,6 +2625,7 @@ void app.whenReady().then(async () => {
   await cinema?.load();
   protocol.handle("elysium-art", (request) => {
     const host = new URL(request.url).host;
+    if (host === "recap") return serveRecapArt(request, (url, init) => net.fetch(url, init));
     if (host !== "elysium" && host !== "nightreign" && host !== "death-stranding")
       return new Response(null, { status: 404 });
     return artwork[host].serve(request);

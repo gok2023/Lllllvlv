@@ -1931,7 +1931,9 @@
     const period = [$("rangeHint").textContent.replace(/^统计时间：/, ""), state.focus?.label]
       .filter(Boolean)
       .join(" · ");
-    const data = { scope: state.snapshot.itemLinks?.scope, period, scenes };
+    const year =
+      state.period === "year" && state.focus?.type !== "day" ? now().getFullYear() : undefined;
+    const data = { scope: state.snapshot.itemLinks?.scope, period, year, scenes };
     const button = $("recapBtn");
     button.disabled = !scenes.length;
     button.title = scenes.length

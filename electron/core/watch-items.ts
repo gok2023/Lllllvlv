@@ -10,11 +10,10 @@ import { mediaBrowserItemUrl, type Fetcher } from "../providers/emby/client";
 import { jellyfinAuthorization } from "./jellyfin-authorization";
 
 const itemId = /^[a-f0-9]{32}$/i;
-const maxPosterBytes = 1024 * 1024;
 type Target = { type: "Series" | "Movie"; seasons: Map<number, string> };
 type Connection = { server: Server; userId: string; token: string; fetcher: Fetcher };
 
-async function thumbnail(response: Response): Promise<string | undefined> {
+async function thumbnail(response: Response, maxPosterBytes: number): Promise<string | undefined> {
   const mime = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
   if (
     !response.ok ||
@@ -48,7 +47,7 @@ export class WatchItems {
   private key = "";
   private scope = "";
   private targets = new Map<string, Target>();
-  private pending = new Map<"poster" | "open", { id?: string; controller: AbortController }>();
+  private pending = new Map<string, { id?: string; controller: AbortController }>();
 
   private identity(server: Server, userId: string) {
     return JSON.stringify([server.id, server.url, userId]);
@@ -115,22 +114,33 @@ export class WatchItems {
         if (requestId && requestId === active.id) active.controller.abort();
       return { status: "cancelled" };
     }
-    const active = this.pending.get(action);
+    const wall = action === "poster" && input.size === "wall";
+    const slot = wall ? "wall/" + input.itemId : action;
+    if (wall && !this.pending.has(slot)) {
+      let count = 0;
+      for (const [key, job] of this.pending)
+        if (key.startsWith("wall/") && !job.controller.signal.aborted) count++;
+      if (count >= 3) return { status: "busy" };
+    }
+    const active = this.pending.get(slot);
     if (action === "open" && active && !active.controller.signal.aborted) return { status: "busy" };
     active?.controller.abort();
-    this.pending.set(action, { id: requestId, controller });
+    this.pending.set(slot, { id: requestId, controller });
     const base = server.url.replace(/\/$/, "");
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
     const read = (path: string) =>
       fetcher(`${base}/${path}`, {
         headers: { Authorization: jellyfinAuthorization(token) },
+        cache: wall ? "no-store" : "default",
         redirect: "error",
         signal,
       });
     try {
       if (action === "poster") {
-        const image = (id: string) =>
-          read(`Items/${id}/Images/Primary?maxWidth=440&maxHeight=660&quality=85`);
+        const dimensions = wall
+          ? "maxWidth=192&maxHeight=288&quality=80"
+          : "maxWidth=440&maxHeight=660&quality=85";
+        const image = (id: string) => read(`Items/${id}/Images/Primary?${dimensions}`);
         let response = await image(input.itemId);
         let season = false;
         const fallback = seasonNumber === undefined ? undefined : target.seasons.get(seasonNumber);
@@ -145,7 +155,7 @@ export class WatchItems {
           response = await image(fallback);
           season = true;
         }
-        const src = await thumbnail(response);
+        const src = await thumbnail(response, wall ? 192 * 1024 : 1024 * 1024);
         if (!current()) return { status: "session" };
         if (src) return { status: "poster", src, season };
         return { status: response.status === 404 ? "missing" : "offline" };
@@ -172,7 +182,7 @@ export class WatchItems {
       await open(mediaBrowserItemUrl(base, "jellyfin", input.itemId, remoteId));
       return { status: "opened" };
     } finally {
-      if (this.pending.get(action)?.controller === controller) this.pending.delete(action);
+      if (this.pending.get(slot)?.controller === controller) this.pending.delete(slot);
     }
   }
 }

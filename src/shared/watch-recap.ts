@@ -16,5 +16,6 @@ export interface WatchScene {
 export interface WatchRecapData {
   scope?: string;
   period: string;
+  year?: number;
   scenes: WatchScene[];
 }
