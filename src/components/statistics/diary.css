@@ -115,6 +115,33 @@
   border-inline-end: none;
   border-inline-start: 1px solid var(--hairline);
 }
+/* Carry the selected date into the time-of-day index. Buttons keep the same hit area. */
+.watch-recap[data-edition="night"] {
+  --pick: #ebd5ab;
+  --impression: inset 0 -3px #a7895e;
+}
+.watch-recap[data-edition="scroll"] {
+  --pick: var(--accent-ink);
+  --corner: 2px;
+  --impression: inset 0 0 0 2px var(--pick), inset 0 0 0 3px #f3ebdda6;
+}
+.watch-recap[data-edition="premiere"] {
+  --corner: 1px;
+  --pick: #f9d580;
+  --impression: 2px 2px #d8422b;
+}
+.watch-recap[data-edition="bloom"] {
+  --pick: var(--accent-ink);
+  --corner: 12px 4px;
+}
+.watch-recap[data-edition="court"] {
+  --pick: #9edbd0;
+  --corner: 2px;
+  --impression: inset 0 0 0 2px var(--pick), inset 0 0 0 3px #214861;
+}
+.watch-recap[data-edition="paper"] {
+  --corner: 0;
+}
 .book-heading,
 .book-parts,
 .book-band h3 {
@@ -149,10 +176,17 @@
   color: var(--soft-ink);
   font-size: clamp(12px, 1cqw, 15px);
   border: 1px solid var(--hairline);
+  border-radius: var(--corner, 5px);
 }
-.book-parts button[aria-pressed="true"] {
-  background: var(--ink);
+.watch-recap .book-parts button[aria-pressed="true"],
+.watch-recap .calendar-grid > button[aria-current="date"] {
+  background: var(--pick, var(--ink));
   color: var(--stock);
+  border-color: var(--pick, var(--ink));
+  box-shadow: var(--impression, none);
+}
+.watch-recap :is(.book-parts, .calendar-grid) button:focus-visible {
+  outline-color: var(--accent-ink);
 }
 .book-list {
   min-height: 0;
@@ -202,11 +236,20 @@
   border-top-color: transparent;
 }
 .watch-recap .book-entry[aria-current="true"] {
-  background: var(--wash);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-ink) 13%, var(--stock)),
+    var(--wash)
+  );
   border-inline-start-color: var(--accent-ink);
+}
+.watch-recap[data-edition="scroll"] .book-entry[aria-current="true"] {
+  border-inline-start-color: transparent;
+  box-shadow: inset -3px 0 var(--accent-ink);
 }
 .book-entry[aria-current="true"] time {
   color: var(--accent-ink);
+  font-weight: 650;
 }
 .book-name {
   max-width: 100%;
@@ -246,9 +289,6 @@
 .watch-recap[data-edition="scroll"] .calendar-book {
   grid-column: 2;
   grid-row: 1;
-}
-.watch-recap[data-axis="calendar"] .recap-original[data-full="false"] img {
-  opacity: 0.52;
 }
 .calendar-month {
   justify-content: space-between;
@@ -312,12 +352,18 @@
   gap: 4px;
   background: var(--wash);
   border: 1px solid var(--hairline);
-  border-radius: 5px;
+  border-radius: var(--corner, 5px);
 }
-.watch-recap .calendar-grid > button:is([aria-current="date"], :hover, :focus-visible) {
-  color: var(--stock);
-  background: var(--ink);
-  border-color: var(--ink);
+.watch-recap .calendar-grid > button:not([aria-current]):is(:hover, :focus-visible) {
+  border-color: var(--accent-ink);
+  color: var(--accent-ink);
+}
+.watch-recap[data-edition="paper"]
+  .calendar-grid
+  > button:not([aria-current], :hover, :focus-visible) {
+  border-color: transparent;
+  border-bottom-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 .calendar-dots {
   display: flex;
@@ -356,10 +402,19 @@
 .calendar-caption span {
   font-size: clamp(12px, 1.24cqw, 18px);
 }
+.watch-recap[data-edition="premiere"] .calendar-caption strong {
+  font-weight: 900;
+  transform: skew(-6deg);
+}
+.watch-recap[data-edition="bloom"] .calendar-caption strong {
+  color: var(--accent-ink);
+  font-style: italic;
+}
 .calendar-covers {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.8cqw;
   margin-block: 4cqh;
   width: 100%;
 }
@@ -372,27 +427,57 @@
   flex-shrink: 0;
   border-radius: 1px;
 }
-.calendar-covers[data-format="poster"] .calendar-cover + .calendar-cover {
-  margin-inline-start: -3cqw;
-}
-.calendar-covers[data-format="type"] {
-  gap: 1cqw;
-}
-.calendar-covers[data-format="type"][data-count="3"] button.calendar-cover {
+/* Three title cards must stay legible even when one cover is missing. */
+.calendar-covers[data-count="3"] button.calendar-cover {
   width: min(12.5cqw, 24cqh);
 }
 .calendar-covers[data-count="1"] button.calendar-cover {
   width: min(20cqw, 28cqh);
 }
-.watch-recap:where([data-edition="night"], [data-edition="bloom"], [data-edition="premiere"])
-  .calendar-covers[data-format="poster"]:not([data-count="1"])
-  .calendar-cover:first-child {
-  rotate: -4deg;
+.watch-recap[data-edition="scroll"] .calendar-covers {
+  flex-direction: row-reverse;
 }
-.watch-recap:where([data-edition="night"], [data-edition="bloom"], [data-edition="premiere"])
-  .calendar-covers[data-format="poster"]:not([data-count="1"])
-  .calendar-cover:last-child {
-  rotate: 4deg;
+.watch-recap[data-edition="scroll"] .calendar-covers[data-format="poster"] {
+  gap: 0.25cqw;
+}
+.watch-recap[data-edition="night"] .calendar-covers {
+  --splay: 3deg;
+  --rise: 1cqh;
+}
+.watch-recap[data-edition="bloom"] .calendar-covers {
+  --splay: 9deg;
+  --rise: 1.3cqh;
+}
+.watch-recap[data-edition="premiere"] .calendar-covers {
+  --tilt: -5deg;
+  --step: 1.6cqh;
+}
+.calendar-covers[data-format="poster"] .calendar-cover:not(:only-child) {
+  rotate: var(--tilt, 0deg);
+}
+.calendar-covers[data-format="poster"] .calendar-cover:first-child:not(:only-child) {
+  rotate: calc(var(--tilt, 0deg) - var(--splay, 0deg));
+  translate: 0 calc(var(--rise, 0px) + var(--step, 0px));
+}
+.calendar-covers[data-format="poster"] .calendar-cover:last-child:not(:only-child) {
+  rotate: calc(var(--tilt, 0deg) + var(--splay, 0deg));
+  translate: 0 calc(var(--rise, 0px) - var(--step, 0px));
+}
+.watch-recap[data-edition="court"]
+  .calendar-covers[data-count="3"][data-format="poster"]
+  .calendar-cover:nth-child(2) {
+  scale: 1.1;
+}
+.watch-recap[data-edition="court"]
+  .calendar-covers[data-count="3"][data-format="poster"]
+  .calendar-cover:not(:nth-child(2)) {
+  scale: 0.84;
+}
+.watch-recap[data-edition="paper"]
+  .calendar-covers[data-format="poster"]
+  .calendar-cover:not(:first-child) {
+  width: min(9.5cqw, 18cqh);
+  align-self: flex-end;
 }
 .calendar-cover:is(:hover, :focus-visible) {
   z-index: 4;
@@ -495,7 +580,13 @@
     animation: wr-fade 0.23s ease-out;
   }
   .calendar-cover .wall-face {
-    animation: wr-fade 0.24s ease-out;
+    animation: var(--arrive) min(var(--duration), 340ms) var(--glide) backwards;
+  }
+  .watch-recap[data-edition="bloom"] .calendar-cover .wall-face {
+    transform-origin: 50% 92%;
+  }
+  .watch-recap[data-edition="bloom"] .calendar-cover:last-child {
+    --growth: 10deg;
   }
   .calendar-cover:hover .wall-face {
     scale: 1.045;

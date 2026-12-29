@@ -11,22 +11,31 @@ const point = (minute: number, r: number) => [
 ];
 const trans = (x: number, y: number) => `translate(${x}px, ${y}px)`;
 
-function plot(date: Moment[]) {
+function plot(list: Moment[], background: Moment[] | undefined) {
   const dial = new Map<number, number>();
-  // Bound the animated SVG independently of the number of records in an imported archive.
-  const step = Math.max(1, Math.ceil(date.length / 480));
-  const marks = [];
-  for (let i = 0; i < date.length; i += step) {
-    const m = date[i];
-    const tick = Math.round(m.minute / 8);
-    const b = dial.get(tick) ?? 0;
-    dial.set(tick, b + 1);
-    const [u, v] = point(m.minute, radius - 4.2 * Math.min(7, b));
-    marks.push({
-      key: m.key,
-      minute: m.minute,
-      clock: trans(u, v),
-    });
+  const marks: { key: string; index: number; x: number; y: number }[] = [];
+  const limit = 480;
+  function add(entries: Moment[], active: boolean) {
+    const count = Math.min(entries.length, limit - marks.length);
+    const step = (entries.length - 1) / Math.max(1, count - 1);
+    for (let i = 0; i < count; i++) {
+      const index = Math.round(i * step);
+      const m = entries[index];
+      const tick = Math.round(m.minute / 8) % 180;
+      const layer = dial.get(tick) ?? 0;
+      dial.set(tick, layer + 1);
+      const [x, y] = point(m.minute, radius - 4.2 * Math.min(7, layer));
+      marks.push({ key: m.key, index: active ? index : -1, x, y });
+    }
+  }
+  // Sample selectable records first. A rare same-minute pair must not be displaced by context.
+  add(list, true);
+  if (background && marks.length < limit) {
+    const minutes = new Set(list.map((m) => m.minute));
+    add(
+      background.filter((m) => !minutes.has(m.minute)),
+      false,
+    );
   }
   return marks;
 }
@@ -41,14 +50,11 @@ interface AxisProps {
 }
 
 export function RecapAxis({ mode, scroll, date, list, index, select }: AxisProps) {
-  const marks = useMemo(() => plot(date), [date]);
-  const highlights = useMemo(
-    () => (mode === "echo" ? new Set(list.map((m) => m.minute)) : null),
-    [mode, list],
-  );
+  const marks = useMemo(() => plot(list, mode === "echo" ? date : undefined), [date, list, mode]);
   const current = list[index];
   const stamp = scroll ? scrollStamp(current) : undefined;
-  const [u, v] = point(current.minute, radius);
+  const selected = marks.find((m) => m.index === index);
+  const [u, v] = selected ? [selected.x, selected.y] : point(current.minute, radius);
   function seek(e: PointerEvent<SVGSVGElement>) {
     const transform = e.currentTarget.getScreenCTM();
     if (!transform || list.length < 2) return;
@@ -56,13 +62,35 @@ export function RecapAxis({ mode, scroll, date, list, index, select }: AxisProps
     const dx = pointer.x - cx,
       dy = pointer.y - cy;
     if (Math.hypot(dx, dy) < 62) return;
+    // Points for a repeated minute share an angle, but sit on different rings.
+    let hit: (typeof marks)[number] | undefined;
+    let reach = e.pointerType === "touch" ? 9 : 4;
+    for (const mark of marks) {
+      if (mark.index < 0) continue;
+      const d = Math.hypot(pointer.x - mark.x, pointer.y - mark.y);
+      if (d < reach || (d === reach && mark.index === index)) {
+        hit = mark;
+        reach = d;
+      }
+    }
+    if (hit) {
+      if (hit.index !== index) select(hit.index);
+      else if (e.type === "pointerdown") {
+        // Cycle a stack on deliberate clicks only, never on a stationary drag.
+        const { x, y } = hit;
+        const stack = marks.filter((m) => m.index >= 0 && m.x === x && m.y === y);
+        select(stack[(stack.indexOf(hit) + 1) % stack.length].index);
+      }
+      return;
+    }
+    // Between dots, keep the full unsampled timeline available by angle.
     const minutes = ((Math.atan2(dx, -dy) * 720) / Math.PI + 1440) % 1440;
     let best = index,
       distance = Infinity;
     list.forEach((m, i) => {
       const d = Math.abs(minutes - m.minute);
       const delta = Math.min(d, 1440 - d);
-      if (delta < distance) {
+      if (delta < distance || (delta === distance && i === index)) {
         best = i;
         distance = delta;
       }
@@ -128,16 +156,16 @@ export function RecapAxis({ mode, scroll, date, list, index, select }: AxisProps
         {marks.map((p) => (
           <circle
             key={p.key}
-            className={
-              highlights && !highlights.has(p.minute) ? "recap-dot recap-dim" : "recap-dot"
-            }
+            className={p.index < 0 ? "recap-dot recap-dim" : "recap-dot"}
             r="1.65"
-            style={{ transform: p.clock }}
-          />
+            style={{ transform: trans(p.x, p.y) }}
+          >
+            {p.index >= 0 && <title>{list[p.index].date + " · " + list[p.index].time}</title>}
+          </circle>
         ))}
-        <g className="recap-hand" style={{ transform: trans(u, v) }}>
-          <circle r="9.5" stroke="currentColor" fill="none" />
-          <circle r="5" fill="currentColor" />
+        <g className="recap-hand" style={{ transform: trans(u, v) }} pointerEvents="none">
+          <circle r="6.5" stroke="currentColor" fill="none" />
+          <circle r="2.5" fill="currentColor" />
         </g>
       </g>
     </svg>

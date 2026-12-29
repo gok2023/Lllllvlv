@@ -195,11 +195,19 @@
 }
 .watch-recap [data-swatch="bloom"] {
   background:
-    radial-gradient(circle at 65% 24%, #c1563c 0 24%, transparent 25%),
-    radial-gradient(ellipse at 35% 86%, #4d725b 0 31%, #f8e5b9 32%);
+    radial-gradient(ellipse 27% 35% at 41% 23%, #576791 96%, transparent),
+    radial-gradient(ellipse 32% 23% at 75% 42%, #827599 96%, transparent),
+    linear-gradient(67deg, #496f5b 36%, #f6e8e2 37%);
 }
 .watch-recap [data-swatch="court"] {
-  background: repeating-conic-gradient(from 22.5deg, #16483f 0deg 30deg, #caa366 30deg 45deg);
+  background:
+    radial-gradient(circle, #e1bf83 0 10%, transparent 11%),
+    repeating-conic-gradient(
+      from 30deg,
+      #22595b 0deg 25deg,
+      #243e5b 25deg 51deg,
+      #bb9c68 51deg 60deg
+    );
 }
 .watch-recap [data-swatch="paper"] {
   background: linear-gradient(0deg, #f9f9f6 38%, #282b29 39% 43%, #f9f9f6 44%);
@@ -495,9 +503,9 @@
   box-shadow: 6px 6px #e24b34;
 }
 .watch-recap[data-edition="bloom"] {
-  --stock: #fcf1d9;
-  --ink: #253e32;
-  --accent-ink: #8d3829;
+  --stock: #f9eeea;
+  --ink: #283d38;
+  --accent-ink: #59457b;
   --display: Georgia, "Microsoft YaHei", sans-serif;
   --entrance: wr-leaf;
   --duration: 480ms;
@@ -508,15 +516,15 @@
 .watch-recap[data-edition="bloom"] .recap-poster {
   rotate: 2deg;
   padding: min(1.25cqh, 9px);
-  background: #fffae9;
-  box-shadow: 0 10px 30px #753e2336;
+  background: #fffaf4;
+  box-shadow: 0 10px 30px #45335d2e;
 }
 .watch-recap[data-edition="bloom"] .recap-title {
   font-weight: 600;
   line-height: 1.42;
 }
 .watch-recap[data-edition="bloom"] .recap-folio[data-has-poster="false"] .recap-title {
-  background-color: #fcf1d9;
+  background-color: var(--stock);
   border-radius: 7% 12% 9% 6% / 13% 8% 16% 12%;
   padding: 0.45em 0.5em;
   rotate: -2deg;
@@ -525,14 +533,21 @@
   width: 77%;
 }
 .watch-recap[data-edition="court"] {
-  --stock: #092b2b;
+  --stock: #112d3b;
   --ink: #faf0d9;
-  --accent-ink: #e3bc7d;
+  --accent-ink: #efd095;
   --entrance: wr-inlay;
   --duration: 620ms;
 }
 .watch-recap[data-edition="court"] .recap-stage {
   grid-template-columns: 49% 44%;
+}
+/* Centre the offline niche over the cover group in the 1280-unit illustration. */
+.watch-recap[data-axis="panorama"] .recap-niche {
+  transform: translateX(-106px);
+}
+.watch-recap:is([data-axis="calendar"], [data-axis="day"]) .recap-art {
+  mask-image: linear-gradient(180deg, #0004, #0009 36%, #0002 62%);
 }
 .watch-recap[data-edition="court"] .recap-chronology {
   width: 75%;

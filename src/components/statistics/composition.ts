@@ -13,6 +13,7 @@ export interface ViewingDay {
   first: Moment;
   entries: Moment[];
   works: Map<string, Moment>;
+  standalone: number;
   episodes: Set<number>;
   seconds: number;
   bands: { name: string; seconds: number; entries: Moment[] }[];
@@ -23,6 +24,7 @@ export interface DiaryMonth {
   month: number;
   days: number[];
   works: Set<string>;
+  hasStandalone: boolean;
   seconds: number;
 }
 
@@ -38,7 +40,7 @@ export function panorama(date: Moment[], year?: number) {
     const key = monthId(y, m);
     let bucket = months.get(key);
     if (!bucket) {
-      bucket = { year: y, month: m, days: [], works: new Set(), seconds: 0 };
+      bucket = { year: y, month: m, days: [], works: new Set(), hasStandalone: false, seconds: 0 };
       months.set(key, bucket);
     }
     return bucket;
@@ -51,6 +53,7 @@ export function panorama(date: Moment[], year?: number) {
         first: m,
         entries: [],
         works: new Map(),
+        standalone: 0,
         episodes: new Set(),
         seconds: 0,
         bands: [],
@@ -71,6 +74,10 @@ export function panorama(date: Moment[], year?: number) {
     month.seconds += m.seconds;
     if (m.episode !== undefined) day.episodes.add(m.episode);
     if (day.works.has(m.work)) continue;
+    if (m.type === "Episode") {
+      day.standalone++;
+      month.hasStandalone = true;
+    }
     day.works.set(m.work, m);
     month.works.add(m.work);
     let cover = titles.get(m.work);
@@ -84,14 +91,16 @@ export function panorama(date: Moment[], year?: number) {
   // A tie links to its earliest example. An episode opened twice on one day only counts once.
   const highlights: { label: string; entry: Moment }[] = [];
   if (days.length > 1) {
-    for (const metric of ["works", "episodes"] as const) {
-      const peak = days.reduce((best, day) => (day[metric].size > best[metric].size ? day : best));
-      const count = peak[metric].size;
+    for (const episode of [false, true]) {
+      const value = (d: ViewingDay) => (episode ? d.episodes.size : d.works.size - d.standalone);
+      const peak = days.reduce((best, day) => (value(day) > value(best) ? day : best));
+      const count = value(peak);
       if (count <= 1) continue;
-      const episode = metric === "episodes";
       highlights.push({
         label: "单日最多 " + count + (episode ? " 集" : " 部"),
-        entry: episode ? peak.entries.find((m) => m.episode !== undefined)! : peak.first,
+        entry: peak.entries.find((m) =>
+          episode ? m.episode !== undefined : m.type !== "Episode",
+        )!,
       });
     }
   }
@@ -103,6 +112,37 @@ export function panorama(date: Moment[], year?: number) {
   function monthFor(day: number) {
     const { year: y, month } = days[day].first;
     return monthIndex.get(monthId(y, month))!;
+  }
+  function closestDay(date: number) {
+    return (
+      byDate.get(date) ??
+      days.reduce(
+        (best, d, i) =>
+          Math.abs(d.first.day - date) < Math.abs(days[best].first.day - date) ? i : best,
+        0,
+      )
+    );
+  }
+  function adjacentWeek(i: number, direction: number) {
+    // The first Thursday of 1970 was day zero. Each row begins on Monday.
+    const weekday = (d: number) => (((d + 3) % 7) + 7) % 7;
+    const source = days[i].first.day;
+    const column = weekday(source);
+    let row: number | undefined;
+    let next: number | undefined;
+    let best = 7;
+    for (let j = i + direction; days[j]; j += direction) {
+      const d = days[j].first.day,
+        col = weekday(d);
+      if (d - col === source - column) continue;
+      row ??= d - col;
+      if (d - col !== row) break;
+      if (Math.abs(col - column) < best) {
+        best = Math.abs(col - column);
+        next = j;
+      }
+    }
+    return next;
   }
   function onDay(day: number) {
     return [...days[day].works.keys()].slice(0, 3).map((k) => titles.get(k)!);
@@ -134,10 +174,13 @@ export function panorama(date: Moment[], year?: number) {
   return {
     days,
     highlights,
+    hasStandalone: covers.some((c) => c.first.type === "Episode"),
     seconds,
     calendar,
     activeMonths,
     monthFor,
+    closestDay,
+    adjacentWeek,
     byDate,
     covers,
     titles,

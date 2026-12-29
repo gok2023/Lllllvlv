@@ -6,7 +6,8 @@ export interface WatchScene {
   title: string;
   at: number;
   linked: boolean;
-  type: "Movie" | "Series";
+  // "Episode" is only used when a playback has no known parent series.
+  type: "Movie" | "Series" | "Episode";
   seasonNumber?: number;
   episodeNumber?: number;
   // Ordinals local to this projection. They carry neither source IDs nor archive identity.

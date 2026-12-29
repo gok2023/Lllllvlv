@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -81,6 +81,14 @@ const formats = [
 
 export default function WatchRecap({ data, watchItem, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const returnControl = useRef<string | null>(null);
+  // Covers are mounted after the board is measured. A ref also covers that delayed mount.
+  const refocus = useCallback((node: HTMLElement | null) => {
+    if (node && returnControl.current && node.dataset.return === returnControl.current) {
+      returnControl.current = null;
+      node.focus({ preventScroll: true });
+    }
+  }, []);
   const reel = useMemo(() => arrange(data.scenes), [data.scenes]);
   const timeline = useMemo(() => panorama(reel.date, data.year), [reel.date, data.year]);
   const { days, covers: titles, byDate } = timeline;
@@ -113,10 +121,10 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   const [gridDate, setGridDate] = useState(timeline.last.day);
   const [sheet, setSheet] = useState(0);
   const [viewArt, setViewArt] = useState(false);
-  const [selected, setSelected] = useState(reel.date[0].key);
-  const [origin, setOrigin] = useState<{ mode: Exclude<Axis, "day">; key: string }>({
+  const [selected, setSelected] = useState(reel.date[0]);
+  const [origin, setOrigin] = useState<{ mode: Exclude<Axis, "day">; scene: Moment }>({
     mode: "panorama",
-    key: selected,
+    scene: selected,
   });
   const [playing, setPlaying] = useState(!reduced && !direct);
   const [opening, setOpening] = useState(false);
@@ -128,18 +136,22 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   const grid = mode === "calendar";
   const inDay = mode === "day";
   const complete = cursor === null;
-  const frame = complete ? end : (byDate.get(cursor) ?? 0);
-  const gridIndex = byDate.get(gridDate) ?? end - 1;
-  const anchor = reel.byKey.get(selected) ?? reel.date[0];
-  const selectedDay = byDate.get(anchor.day) ?? 0;
+  const frame = complete ? end : timeline.closestDay(cursor);
+  const gridIndex = timeline.closestDay(gridDate);
+  const selectedDay = timeline.closestDay(selected.day);
   const list = inDay ? days[selectedDay].entries : mode === "echo" ? reel.echo : reel.clock;
-  const index =
-    wide || grid
-      ? 0
-      : Math.max(
-          0,
-          list.findIndex((m) => m.key === selected),
-        );
+  // Library refreshes can replace an orphan's item ID with its series ID.
+  // Prefer the same start, then the nearest remaining record on this viewing day.
+  const index = useMemo(() => {
+    if (wide || grid) return 0;
+    const hit = list.findIndex((m) => m.key === selected.key);
+    if (hit >= 0) return hit;
+    return list.reduce(
+      (best, m, i) =>
+        Math.abs(m.at - selected.at) < Math.abs(list[best].at - selected.at) ? i : best,
+      0,
+    );
+  }, [wide, grid, list, selected]);
   const current = wide
     ? days[Math.min(frame, end - 1)].first
     : grid
@@ -208,7 +220,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     const modal = dialog.current;
     if (!modal?.open || modal.contains(document.activeElement)) return;
     const active = modal.querySelector<HTMLElement>(
-      ".book-entry[aria-current], .calendar-grid [aria-current]",
+      ".book-entry[aria-current], .calendar-grid [aria-current], .recap-axis",
     );
     (active ?? modal).focus({ preventScroll: true });
   }, [mode, viewArt, at, complete]);
@@ -221,7 +233,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
           setCursor(days[frame + 1]?.first.day ?? null);
           if (frame + 1 >= end) setPlaying(false);
         } else if (list[index + 1]) {
-          setSelected(list[index + 1].key);
+          setSelected(list[index + 1]);
           if (index + 2 === list.length) setPlaying(false);
         } else setPlaying(false);
       },
@@ -236,10 +248,11 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   function choose(m: Moment) {
     pause();
     setError("");
-    setSelected(m.key);
+    setSelected(m);
   }
   function seek(to: number) {
     pause();
+    returnControl.current = null;
     setSheet(0);
     setCursor(to >= end ? null : days[Math.max(0, to)].first.day);
   }
@@ -248,11 +261,13 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   }
   function enterCalendar(i: number) {
     pause();
+    if (wide) returnControl.current = document.activeElement?.getAttribute("data-return") ?? null;
     selectGrid(i);
     setAxis("calendar");
   }
   function inspect(m: Moment) {
-    if (mode !== "day") setOrigin({ mode, key: current.key });
+    if (wide) returnControl.current = document.activeElement?.getAttribute("data-return") ?? null;
+    if (mode !== "day") setOrigin({ mode, scene: current });
     choose(m);
     setAxis("day");
   }
@@ -265,7 +280,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     }
     if (inDay) {
       setAxis(origin.mode);
-      setSelected(origin.key);
+      setSelected(origin.scene);
     } else if (grid) setAxis("panorama");
     else onClose();
   }
@@ -290,6 +305,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     setAxis(next);
   }
   function replay(from = 0) {
+    returnControl.current = null;
     setSheet(0);
     setCursor(days[from].first.day);
     setAxis("panorama");
@@ -368,9 +384,22 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
         const move = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
         if (move) {
           e.preventDefault();
+          if (e.shiftKey && (inDay || wide || grid)) {
+            const month = timeline.activeMonths[timeline.monthFor(at) + move];
+            if (month) {
+              const next = month.days[0];
+              if (inDay) choose(days[next].first);
+              else step(next);
+            }
+            return;
+          }
           if (inDay) {
             if (days[at + move]) choose(days[at + move].first);
           } else step(position + move);
+        }
+        if ((e.key === "Home" || e.key === "End") && !grid) {
+          e.preventDefault();
+          step(e.key === "Home" ? 0 : (wide ? end : list.length) - 1);
         }
         if (inDay && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
           e.preventDefault();
@@ -393,7 +422,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
             <strong>{viewArt ? "赏画" : "观影回顾"}</strong>
           )}
           <span title={data.period}>
-            {data.period}　{end} 天 · {titles.length} 部
+            {data.period}　{end} 天 · {titles.length} {timeline.hasStandalone ? "个条目" : "部"}
           </span>
         </div>
         {!viewArt &&
@@ -503,6 +532,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
               openCalendar={enterCalendar}
               pause={pause}
               replay={replay}
+              refocus={refocus}
             />
           ) : grid ? (
             <Calendar

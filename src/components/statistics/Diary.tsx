@@ -95,7 +95,8 @@ export function Calendar({
           </button>
         </div>
         <div className="calendar-summary" title={attribution}>
-          {monthDays.length} 个观影日 · {works.size} 部 · {duration(seconds)}
+          {monthDays.length} 个观影日 · {works.size}{" "}
+          {activeMonths[index].hasStandalone ? "个条目" : "部"} · {duration(seconds)}
         </div>
         <div className="calendar-week" aria-hidden="true">
           {week.map((d) => (
@@ -135,9 +136,12 @@ export function Calendar({
                 onPointerLeave={stopPreview}
                 onFocus={() => select(ix)}
                 onKeyDown={(e) => {
+                  if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
                   const move = {
                     ArrowLeft: ix - 1,
                     ArrowRight: ix + 1,
+                    ArrowUp: timeline.adjacentWeek(ix, -1),
+                    ArrowDown: timeline.adjacentWeek(ix, 1),
                     PageUp: activeMonths[index - 1]?.days[0],
                     PageDown: activeMonths[index + 1]?.days[0],
                     Home: monthDays[0],
@@ -146,9 +150,10 @@ export function Calendar({
                   if (move === undefined) return;
                   e.preventDefault();
                   e.stopPropagation();
-                  if (days[move] && move !== active) {
+                  if (days[move] && move !== ix) {
                     follow.current = true;
-                    select(move);
+                    if (move === active) cursor.current?.focus({ preventScroll: true });
+                    else select(move);
                   }
                 }}
                 onClick={() => {
@@ -166,7 +171,10 @@ export function Calendar({
             );
           })}
         </div>
-        <div className="calendar-hint">点亮的日期可以打开 · 圆点表示作品数，最多三点</div>
+        <div className="calendar-hint">
+          点亮的日期可以打开 · 圆点表示{activeMonths[index].hasStandalone ? "条目" : "作品"}
+          数，最多三点
+        </div>
       </div>
       <div className="calendar-print">
         <div className="calendar-caption">
@@ -204,7 +212,12 @@ export function Calendar({
               {m.title}
             </bdi>
           ))}
-          {selected.works.size > 2 && <span> 等 {selected.works.size} 部</span>}
+          {selected.works.size > 2 && (
+            <span>
+              {" "}
+              等 {selected.works.size} {selected.standalone ? "个条目" : "部"}
+            </span>
+          )}
         </div>
         <div className="calendar-summary" title={attribution}>
           {daySummary(selected)}

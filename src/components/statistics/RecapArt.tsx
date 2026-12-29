@@ -121,60 +121,35 @@ function Premiere() {
       <path d="M529 0h131l224 205-211 273H551l209-266Z" fill="#f6e8ca" />
       <path d="M595 0h21l211 206-215 272h-20l211-271Z" fill="#bd3929" />
       <path d="M1247 0h33v430l-138 170h-34l139-175Z" fill="#f6e8ca" />
-      <path d="M0 484h218l-16 21H0Zm0 34h194l-7 9H0Z" fill="#241d1e" />
     </>
   );
 }
 
-function Blossom({
-  x,
-  y,
-  scale,
-  color,
-  center,
-}: {
-  x: number;
-  y: number;
-  scale: number;
-  color: string;
-  center: string;
-}) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      {Array.from({ length: 8 }, (_, i) => (
-        <path
-          key={i}
-          transform={`rotate(${45 * i}) scale(1 ${0.88 + noise(i + 3) * 0.19})`}
-          d="M-9 9C-24-22-49-69-32-88Q-19-104 5-97Q32-80 31-66L10 8Z"
-          fill={color}
-        />
-      ))}
-      <path d="M-21-8Q-17-30 6-24T26-1Q17 26-10 23Q-26 17-21-8Z" fill={center} />
-      <circle cx="-4" cy="2" r="7" fill="#2f392b" />
-    </g>
-  );
-}
-
+// Muted strokes keep the fallback in the same register as the museum image.
 function Bloom() {
   return (
-    <>
-      <path d="M1280 84C1064 38 939 46 838 180S741 444 568 600h712Z" fill="#f2c09a" />
+    <g opacity=".72">
+      <defs>
+        <path
+          id="wr-iris"
+          d="M0 3C-21-21-44-70-21-81Q-5-90 8-77C31-95 42-57 0 3ZM1-8Q41-66 67-58C95-40 72-20 37-20L3 2Q48-18 54 20T28 46C14 31 26 14 1 5Q-6 37-36 47C-61 52-61 0-18-6Q-91-12-82-46C-75-73-35-31 1-8Z"
+        />
+      </defs>
+      <path d="M436 600Q717 409 739 0H1280V600Z" fill="#e9d7e7" opacity=".64" />
+      <g fill="#63826c" opacity=".6">
+        <path d="M437 600Q622 399 591 96Q540 443 437 600ZM569 600Q493 435 322 344Q520 419 569 600Z" />
+        <path d="M1106 600Q1243 421 1256 178Q1169 525 1106 600ZM1101 578Q1132 246 1002 41Q1165 215 1101 578Z" />
+      </g>
       <path
-        d="M739 600Q632 339 726 98M24 600Q41 499 21 394M1241 600Q1157 483 1232 292"
-        stroke="#365445"
-        strokeWidth="5"
+        d="M432 600Q455 335 661 143M543 600Q504 428 433 345M1145 600Q1068 367 1188 177"
+        stroke="#476653"
+        strokeWidth="4"
         fill="none"
       />
-      <path
-        d="M722 549Q577 530 535 362Q688 376 722 549ZM690 379Q815 346 838 206Q707 216 690 379ZM12 511Q37 473 126 465Q86 551 12 511ZM1193 472Q1284 356 1274 274Q1163 325 1193 472ZM1178 549Q1056 531 1068 416Q1179 441 1178 549Z"
-        fill="#486c50"
-      />
-      <Blossom x={729} y={100} scale={1.32} color="#c65640" center="#f2bb60" />
-      <Blossom x={1250} y={191} scale={1.25} color="#fdf2d9" center="#cc6447" />
-      <Blossom x={32} y={555} scale={1.03} color="#e29a44" center="#fff0c9" />
-      <Blossom x={1226} y={538} scale={1.5} color="#b94735" center="#edb751" />
-      <Blossom x={513} y={70} scale={0.46} color="#f1b665" center="#ffeed0" />
-    </>
+      <use href="#wr-iris" transform="translate(661 143) rotate(26) scale(1.3)" fill="#6c729e" />
+      <use href="#wr-iris" transform="translate(433 345) rotate(-30) scale(.72)" fill="#9697b7" />
+      <use href="#wr-iris" transform="translate(1188 177) rotate(15) scale(1.1)" fill="#71668b" />
+    </g>
   );
 }
 
@@ -182,24 +157,28 @@ function Court() {
   return (
     <>
       <defs>
-        <pattern id="wr-stars" width="66" height="66" patternUnits="userSpaceOnUse">
-          <g fill="none" stroke="#d5ae69" strokeWidth=".92">
-            <path d="M33 0L66 33 33 66 0 33Z M10 10H56V56H10Z" />
-            <path d="M33 10L40 26 56 33 40 40 33 56 26 40 10 33 26 26Z" />
-            <path d="M0 10L10 0M56 0L66 10M66 56L56 66M10 66L0 56" />
-          </g>
+        {/* Six-point stars occupy the gaps between rows of turquoise hexagons. */}
+        <pattern id="wr-stars" width="84" height="48.5" patternUnits="userSpaceOnUse">
+          <path
+            d="M14 0L21 12.125H35L42 0L49 12.125H63L70 0 M14 48.5L21 36.375H35L42 48.5L49 36.375H63L70 48.5 M0 24.25L7 12.125H21L28 24.25L21 36.375H7Z M56 24.25L63 12.125H77L84 24.25L77 36.375H63Z"
+            fill="#267971"
+            stroke="#e2ca92"
+            strokeWidth="1"
+          />
         </pattern>
         <linearGradient id="wr-niche" x1="0" y1="0" x2="0" y2="1">
           <stop stopColor="#16594f" />
           <stop offset="1" stopColor="#0e3936" />
         </linearGradient>
       </defs>
-      <path d="M0 0H1280V600H0Z" fill="#0a302e" />
-      <path d="M560 0H1280V600H560Z M0 0H64V600H0Z" fill="url(#wr-stars)" opacity=".28" />
+      <path d="M0 0H1280V600H0Z" fill="#142b46" />
+      <path d="M560 0H1280V600H560Z M0 0H18V600H0Z" fill="url(#wr-stars)" opacity=".28" />
       <g stroke="#d4ad6a" strokeWidth="1.7">
-        <path d="M654 600V269Q654 92 913 12Q1172 92 1172 269V600" fill="url(#wr-niche)" />
-        <path d="M668 600V269Q668 104 913 26Q1158 104 1158 269V600" fill="none" opacity=".7" />
-        <path d="M73 0V600M551 0V600" opacity=".62" />
+        <g className="recap-niche">
+          <path d="M654 600V269Q654 92 913 12Q1172 92 1172 269V600" fill="url(#wr-niche)" />
+          <path d="M668 600V269Q668 104 913 26Q1158 104 1158 269V600" fill="none" opacity=".7" />
+        </g>
+        <path d="M24 0V600M551 0V600" opacity=".62" />
       </g>
     </>
   );

@@ -45,10 +45,10 @@
   object-position: center 30%;
 }
 .watch-recap[data-edition="bloom"] .recap-original::after {
-  background: linear-gradient(90deg, #fcf1d9, #fcf1d9d9 26%, #fffaeb40 74%);
+  background: linear-gradient(90deg, #f9eeea, #f9eeeae8 26%, #f7e3e22e 74%);
 }
 .watch-recap[data-edition="court"] .recap-original::after {
-  background: linear-gradient(90deg, #082827d9, #092b2bf5 4% 26%, #062d2d90 76%, #062d2d66);
+  background: linear-gradient(90deg, #102d3bf2 0 26%, #132f4b8a 74%, #0d3f405c);
 }
 .watch-recap[data-edition="paper"] .recap-original::after {
   background: linear-gradient(90deg, #f9f9f6 4%, #f9f9f6ea 27%, #f9f9f645);
@@ -58,6 +58,21 @@
 }
 .watch-recap:not([data-axis="panorama"]) .recap-original[data-full="false"] img {
   opacity: 0.32;
+}
+/* Frame the artwork on the illustrated page. Reserve quieter paper behind the caption. */
+.watch-recap:is([data-axis="calendar"], [data-axis="day"]) .recap-original[data-full="false"] img {
+  width: 48%;
+  margin-inline-start: auto;
+  opacity: 0.58;
+  mask-image: linear-gradient(180deg, #0005, #0008 24%, #000 34% 55%, #0003 70%, #0002 82%, #0005);
+}
+.watch-recap[data-axis="day"] .recap-original[data-full="false"] img {
+  mask-image: linear-gradient(180deg, #0008, #000 22% 41%, #0003 57%, #0002 82%, #0005);
+}
+.watch-recap[data-edition="scroll"]:is([data-axis="calendar"], [data-axis="day"])
+  .recap-original[data-full="false"]
+  img {
+  margin-inline: 0 auto;
 }
 .recap-original[data-full="true"] {
   z-index: 1;
@@ -174,6 +189,37 @@
 }
 .watch-recap[data-edition="scroll"] .wall-separator {
   margin-left: auto;
+  background: linear-gradient(90deg, transparent, var(--accent-ink));
+}
+.watch-recap[data-edition="night"] .wall-separator {
+  background: linear-gradient(90deg, var(--accent-ink), transparent);
+}
+.watch-recap[data-edition="premiere"] .wall-separator {
+  height: 4px;
+  opacity: 1;
+  transform: skewX(-32deg);
+  background: #f9d580;
+  box-shadow: 0 3px #2a2020;
+}
+.watch-recap[data-edition="bloom"] .wall-date {
+  color: var(--accent-ink);
+  font-style: italic;
+}
+.watch-recap[data-edition="court"] .wall-separator {
+  position: relative;
+  opacity: 1;
+  color: var(--accent-ink);
+}
+.watch-recap[data-edition="court"] .wall-separator::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 7px;
+  height: 7px;
+  background: #9edbd0;
+  border: 2px solid var(--stock);
+  outline: 1px solid var(--accent-ink);
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 .wall-name {
   font: 500 clamp(18px, min(2.25cqw, 5.25cqh), 35px)/1.3 var(--display);
@@ -285,6 +331,7 @@
   position: relative;
   display: block;
   height: 100%;
+  --jacket: color-mix(in srgb, var(--accent-ink) var(--density, 17%), transparent);
   color: var(--ink);
   background: var(--stock);
   box-shadow:
@@ -298,17 +345,21 @@
   border: 1px solid #fcf6df60;
   pointer-events: none;
 }
+/* Fade against solid paper so brushstrokes cannot show through older posters. */
+.recap-panorama[data-complete="false"] .wall-cover[data-current="false"] {
+  background-color: var(--stock);
+}
 .recap-panorama[data-complete="false"]
   .wall-cover[data-current="false"]:not(:hover, :focus-visible)
   .wall-face {
-  opacity: 0.71;
+  opacity: 0.78;
 }
 .wall-cover[data-current="true"] {
   z-index: 1;
 }
 .wall-cover[data-current="true"] .wall-face {
-  outline: 1.25px solid var(--scene-accent);
-  outline-offset: 3px;
+  outline: 1px solid color-mix(in srgb, var(--scene-accent) 68%, transparent);
+  outline-offset: 2px;
 }
 .wall-cover:is(:hover, :focus-visible) {
   z-index: 3;
@@ -329,6 +380,19 @@
   object-fit: cover;
   pointer-events: none;
 }
+/* Vary the printed cover's ink density within each family. */
+.wall-face[data-tone="1"] {
+  --density: 10%;
+}
+.wall-face[data-tone="2"] {
+  --density: 24%;
+}
+.wall-face[data-tone="3"] {
+  --density: 14%;
+}
+.wall-face[data-tone="4"] {
+  --density: 21%;
+}
 .wall-type {
   position: absolute;
   inset: 0;
@@ -340,21 +404,6 @@
   padding: 12px 11px;
   background: linear-gradient(132deg, var(--jacket), transparent 88%);
   box-shadow: inset 0 0 0 1px var(--hairline);
-}
-.wall-face {
-  --jacket: color-mix(in srgb, var(--accent-ink) 27%, transparent);
-}
-.wall-face[data-tone="1"] {
-  --jacket: #427d997d;
-}
-.wall-face[data-tone="2"] {
-  --jacket: #a0442c73;
-}
-.wall-face[data-tone="3"] {
-  --jacket: #55896969;
-}
-.wall-face[data-tone="4"] {
-  --jacket: #a385b373;
 }
 .wall-type small {
   font: 500 11px/1.42 var(--reading);
@@ -371,6 +420,50 @@
 .wall-type bdi[data-length="long"] {
   font-size: 16px;
   -webkit-line-clamp: 5;
+}
+.watch-recap[data-edition="night"] .wall-type {
+  background:
+    radial-gradient(ellipse 54% 19% at 66% 77%, #efd5a04d, transparent),
+    linear-gradient(176deg, transparent 55%, var(--jacket) 75%, #123437 75.5%, #091d27);
+}
+.watch-recap[data-edition="scroll"] .wall-type {
+  align-items: end;
+  text-align: end;
+  background: linear-gradient(
+    90deg,
+    var(--jacket),
+    transparent 32%,
+    transparent 96%,
+    #36504855 96.5%
+  );
+}
+.watch-recap[data-edition="scroll"] .wall-type small:first-child {
+  color: var(--accent-ink);
+}
+.watch-recap[data-edition="premiere"] .wall-type {
+  background:
+    linear-gradient(120deg, transparent 39%, #f9d580 40% 44%, #c83826 45%) top right / 28% 22%
+      no-repeat,
+    linear-gradient(120deg, transparent 48%, var(--jacket));
+}
+.watch-recap[data-edition="premiere"] .wall-type bdi {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.watch-recap[data-edition="bloom"] .wall-type {
+  background:
+    radial-gradient(ellipse 70% 48% at 92% 104%, #416c592f 98%, transparent),
+    radial-gradient(ellipse 68% 43% at 30% 5%, var(--jacket) 98%, transparent);
+}
+.watch-recap[data-edition="court"] .wall-type {
+  align-items: center;
+  text-align: center;
+  background:
+    linear-gradient(30deg, var(--jacket) 12%, transparent 12.5% 87.5%, var(--jacket) 88%),
+    linear-gradient(-30deg, #28827670 12%, transparent 12.5% 87.5%, #28827670 88%);
+}
+.watch-recap[data-edition="paper"] .wall-type {
+  background: linear-gradient(90deg, var(--jacket) 3%, transparent 3%);
 }
 .wall-visits {
   position: absolute;
@@ -394,7 +487,7 @@
     0 8px 15px #0005;
 }
 .watch-recap[data-edition="bloom"] .wall-face::after {
-  border: 4px solid #fff9ed;
+  border: 4px solid #fffaf4;
 }
 .watch-recap[data-edition="court"] .wall-face::after {
   border: 1.75px solid #c7a362;
@@ -679,15 +772,6 @@
 }
 .watch-recap[data-edition="bloom"] .wall-cover:nth-child(even) {
   --growth: 10deg;
-}
-.watch-recap[data-edition="scroll"] .calendar-covers {
-  flex-direction: row-reverse;
-}
-.watch-recap[data-edition="scroll"]
-  .calendar-covers[data-format="poster"]
-  .calendar-cover
-  + .calendar-cover {
-  margin: 0 -3cqw 0 0;
 }
 @keyframes wr-tide {
   0% {

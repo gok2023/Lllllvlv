@@ -15,20 +15,27 @@
 | 比较一天中的时刻 | 「开播表盘」把各天的开播记录按本地时分排列。同一分钟有跨日记录时出现「同一时刻」，每个日期在该分钟保留一个代表点。两种视图都能进入当天。                          |
 | 换一种读法       | 「片名」改用错开间距的文字卡，最后收成「片名墙」，不发起 Jellyfin 海报请求。「赏画」暂时收起作品和遮罩，按原比例展示馆藏图和题录。Esc 逐层返回，右上角关闭回顾。  |
 
-[按天排列](../src/components/statistics/composition.ts)让每个观影日在时间线上占相同宽度，空白日保留在日历里。前排最多五张，其他作品放在下方。铺展只维持最近 96 部，海报墙可翻页查看全部。日期线合并挨得很近的刻度，表盘最多绘制 480 个样本点。导航和汇总使用完整的有效记录。
+[按天排列](../src/components/statistics/composition.ts)让每个观影日在时间线上占相同宽度，空白日保留在日历里。指针经过日期线时，先预览日期、片名与时长。只有实际选中才更换作品，预览不读取额外的海报。前排最多五张，其他作品放在下方。铺展只维持最近 96 部，海报墙可翻页查看全部。日期线合并挨得很近的刻度，表盘最多绘制 480 个样本点。导航和汇总使用完整的有效记录。
 
 自动回顾每次只播放一遍。舒缓、标准、快速每个观影日分别停留约 3.2、1.8、0.95 秒。进入当天或表盘后可手动播放，每条约 4.8 秒。手动定位、Tab 导航、窗口失焦、页面隐藏和赏画都会暂停。系统偏好减少动态效果时，按天回顾直接显示海报墙，手动浏览时不做位移动画。没有音轨、视频导出或后台轮播。
+
+### 快速定位
+
+- 日期线用左右键换日，按住 Shift 加左右键跳到上一个或下一个有记录的月，回车进入当天。Home 和 End 定位到范围两端。
+- 日历用左右键换日，上下键找到相邻有记录的一周里列位置最近的日期。Page Up 和 Page Down 翻月，Home 和 End 定位到月内首末观影日。
+- Tab 进入作品区后用左右键换卡片，长卷从右向左读。聚焦某月时，左右键跳过空白月。表盘上同一分钟的记录分布在不同圆环，点在一处的重叠记录可以反复点击切换。
+- 同一账号刷新后，已选记录优先按原开播标识定位。条目重新匹配时按原日期和时分寻找，日期消失时才选择最近的观影日。
 
 ## 为什么这样组织
 
 下表区分产品先例、个别社区反馈与本项目的设计判断。社区帖子用于发现容易误解的地方，不能据此推断用户偏好的比例。
 
-| 依据                                                                                                                                                                                                                                                                                                                                                                                                        | 采用的做法                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Letterboxd 的作品数和日记条目](https://support.letterboxd.com/hc/en-us/articles/15178803712527-Why-does-my-films-total-differ-from-my-diary-entries-total)分开计数。[Bangumi 作息组件讨论](https://bgm.tv/m/topic/group/411785)提到批量标记可能折叠。[Playback Reporting 的问题报告](https://github.com/jellyfin/jellyfin-plugin-playbackreporting/issues/148)也展示了开播事件与实际观看并非总能一一对应。 | 直接写「部、集、天、条」。同一集当天打开两次，显示两条记录、一集。集号连续才简写为区间。开播记录不证明看完，也不用于推断刷次。             |
-| [Trakt 用户询问如何定位某一天](https://www.reddit.com/r/trakt/comments/195co2w/)，也有[开播时间被藏进菜单的反馈](https://www.reddit.com/r/trakt/comments/1xw5qcw/why_are_watch_times_hidden_behind_a_menu_now/)。[Shneiderman 的信息查找方法](https://www.cs.umd.edu/users/ben/papers/Shneiderman1996eyes.pdf)强调概览、筛选、按需看细节和回退。                                                            | 概览不让长剧的数十条记录挤掉其他日期。进入某天后，时分常驻每行左侧，能在月份、作品与当日明细间往返。                                       |
-| [Rewindarr](https://github.com/RaunoT/rewindarr)把回顾与历史浏览分开，[Jellyfin Year in Review](https://github.com/Janhouse/jellyfin-year-in-review)关注月度变化，[Apple Music Replay](https://support.apple.com/zh-cn/109356)有月度分析与里程碑。                                                                                                                                                          | 年度海报墙提供月份和两个可核查的单日高点。至少有两个观影日且对应最大值大于一才展示，遇到并列取最早一天。集数链接直接落在该日首条单集记录。 |
-| [Heer 与 Robertson 的动画过渡研究](https://vis.stanford.edu/files/2007-AnimatedTransitions-InfoVis.pdf)讨论了错开出现与复杂分段的取舍。[W3C 轮播交互指南](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/)强调用户对自动切换的控制。                                                                                                                                                                     | 保持同一作品的卡片连续移动。新作品进入、旧作品退后，最后集中排列。常用按钮和时分列保持稳定，允许暂停、调速、跳过或从任意观影日重新开始。   |
+| 依据                                                                                                                                                                                                                                                                                                                                                                                                        | 采用的做法                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Letterboxd 的作品数和日记条目](https://support.letterboxd.com/hc/en-us/articles/15178803712527-Why-does-my-films-total-differ-from-my-diary-entries-total)分开计数。[Bangumi 作息组件讨论](https://bgm.tv/m/topic/group/411785)提到批量标记可能折叠。[Playback Reporting 的问题报告](https://github.com/jellyfin/jellyfin-plugin-playbackreporting/issues/148)也展示了开播事件与实际观看并非总能一一对应。 | 直接写「部、集、天、条」。同一集当天打开两次，显示两条记录、一集。集号连续才简写为区间。缺少系列信息的单集单列为「未关联剧集」，不计入作品数高点。开播记录不证明看完，也不用于推断刷次。 |
+| [Trakt 用户询问如何定位某一天](https://www.reddit.com/r/trakt/comments/195co2w/)，也有[开播时间被藏进菜单的反馈](https://www.reddit.com/r/trakt/comments/1xw5qcw/why_are_watch_times_hidden_behind_a_menu_now/)。[Shneiderman 的信息查找方法](https://www.cs.umd.edu/users/ben/papers/Shneiderman1996eyes.pdf)强调概览、筛选、按需看细节和回退。                                                            | 概览不让长剧的数十条记录挤掉其他日期。进入某天后，时分常驻每行左侧，能在月份、作品与当日明细间往返。                                                                                     |
+| [Rewindarr](https://github.com/RaunoT/rewindarr)把回顾与历史浏览分开，[Jellyfin Year in Review](https://github.com/Janhouse/jellyfin-year-in-review)关注月度变化，[Apple Music Replay](https://support.apple.com/zh-cn/109356)有月度分析与里程碑。                                                                                                                                                          | 年度海报墙提供月份和两个可核查的单日高点。至少有两个观影日且对应最大值大于一才展示，遇到并列取最早一天。集数链接直接落在该日首条单集记录。                                               |
+| [Heer 与 Robertson 的动画过渡研究](https://vis.stanford.edu/files/2007-AnimatedTransitions-InfoVis.pdf)讨论了错开出现与复杂分段的取舍。[W3C 轮播交互指南](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/)强调用户对自动切换的控制。                                                                                                                                                                     | 保持同一作品的卡片连续移动。新作品进入、旧作品退后，最后集中排列。常用按钮和时分列保持稳定，允许暂停、调速、跳过或从任意观影日重新开始。                                                 |
 
 ## 六种阅读节奏
 
@@ -51,6 +58,8 @@
 
 长卷沿用公历和本地开播时间，按天回顾另标农历日期，开播表盘另标时辰。当天明细空间充足时两者并列。农历通过系统 `Intl.DateTimeFormat` 的中文农历格式读取，保留闰月，系统不支持时改用星期。时辰按[香港天文台的十二地支时段表](https://www.hko.gov.hk/sc/gts/time/stemsandbranches.htm)转换。23 点和次日零点同属子时，统计日期仍按本地午夜分日，跨日开播的判断不变。
 
+日历、分时页和片名卡也保留原作的构图特征。长卷从右侧排读，花信取馆方描述的蓝紫与粉色关系，星庭的侧幅成对排列，留白用小幅与主图下沿对齐。离线底图只延续构图和配色，赏画页始终区分底图和真实馆藏。
+
 ## 剧集进度与详情
 
 剧集进度把「筛选统计」和「打开详情」做成同级原生按钮。箭头常驻，文字和箭头都可点击。原始主题沿用强调色，Slate 用浅底圆角，Elysium 用细底线，Nightreign 用浅色箭头，Death Stranding 用窄竖线。悬停与键盘聚焦时补下划线和底色，焦点有外框。视觉提示参考 [Fluent 2 链接状态](https://fluent2.microsoft.design/components/web/react/core/link/usage)。打印保留观看进度，隐藏交互装饰。
@@ -60,7 +69,7 @@
 1. 常规同步已经从 Jellyfin 获取 `Name`、`Id`、`SeriesName`、`SeriesId`、`ParentIndexNumber` 和 `IndexNumber` 等字段。回顾直接使用[统计页面](../web/watch-statistics.js)已筛选的活动。开播日期由 Playback Reporting 的有效记录提供。点击回顾不触发同步、遍历服务器目录或查询第三方海报服务。
 2. [主进程](../electron/core/watch-items.ts)在提供统计快照时生成临时可用条目表。请求限定到应用当前服务、登录用户、统计页面和最近目录。渲染层不能提供服务器地址、凭据或任意图片路径。用户切换或退出时清空临时范围，离开统计页取消未完成的请求。
 3. 电影用电影 ID，剧集先用系列 ID。只有系列主图返回 404，才按所选记录对应的季 ID 重试一次。多张海报共用范围内首次出现的季。无图、超时、离线或内容无效时显示片名。只接受 JPEG、WebP、PNG 和 AVIF。图片参数见 [Jellyfin ImageController](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/ImageController.cs#L410-L452)。
-4. [按天回顾、日历和海报墙](../src/components/statistics/useWallPosters.ts)停留约 80 毫秒后只请求当前画面内的作品，日历预览至多三部。使用 `GET /Items/{id}/Images/Primary?maxWidth=192&maxHeight=288&quality=80`，至多三个同时读取，单张限 192 KiB。请求指定 `no-store`，仅在本次回顾中保留至多 96 个缩略图结果。换页或回到很早的记录时，已淘汰的结果可能需要重新读取。
+4. [按天回顾、日历和海报墙](../src/components/statistics/useWallPosters.ts)停留约 80 毫秒后只请求当前画面内的作品，日历预览至多三部。使用 `GET /Items/{id}/Images/Primary?maxWidth=192&maxHeight=288&quality=80`，至多三个同时读取，单张限 192 KiB。请求指定 `no-store`，仅在本次回顾中保留至多 96 个缩略图结果。系列主图可跨季复用，季图和明确缺图只对对应季生效。临时网络错误在作品连续显示期间不重试，离开再进入可重新读取。换页或回到很早的记录时，已淘汰的结果可能需要重新读取。
 5. [当天记录和表盘](../src/components/statistics/usePoster.ts)选中约 180 毫秒后请求 `maxWidth=440&maxHeight=660&quality=85`，单张限 1 MiB，保留最近八个结果。切换风格复用图片，快速翻页取消过期请求，关闭释放内存缓存。仅风格、呈现方式和按天回顾的速度写入本地偏好。[Electron 服务会话](https://www.electronjs.org/docs/latest/api/session#sesfetchinput-init)与 Jellyfin 可能各自缓存响应或缩放结果，应用不另建海报库。
 6. 仅点击详情时请求 [Jellyfin 的单条目接口](https://github.com/jellyfin/jellyfin/blob/master/Jellyfin.Api/Controllers/UserLibraryController.cs#L76-L116)，核对 ID 和类型。优先用条目返回的远端 ServerId，缺失时从该服务的 `System/Info/Public` 获取。沿用播放浮窗的条目地址生成与内置服务页。跳转只打开电影或剧集详情，不调用播放、标记已看或写入进度。
 

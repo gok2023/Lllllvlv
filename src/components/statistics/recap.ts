@@ -94,7 +94,6 @@ export function arrange(scenes: WatchScene[]) {
   const hasPosters = date.some((m) => m.linked);
   return {
     date,
-    byKey: new Map(date.map((m) => [m.key, m])),
     clock,
     echo,
     sameMinute,
@@ -119,7 +118,11 @@ function seasonName(season?: number) {
 export function installment(m: Moment) {
   if (m.type === "Movie") return "电影";
   const episode = m.episodeNumber !== undefined ? `第 ${m.episodeNumber} 集` : "";
-  return [seasonName(m.seasonNumber), episode].filter(Boolean).join(" · ") || "剧集";
+  return (
+    [m.type === "Episode" && "未关联剧集", seasonName(m.seasonNumber), episode]
+      .filter(Boolean)
+      .join(" · ") || "剧集"
+  );
 }
 
 // Only abbreviate an observed, gapless set of episode numbers. Never infer missing episodes.
@@ -149,14 +152,17 @@ export function episodeLabel(entries: Moment[], count: number) {
 
 export function daySummary(day: {
   works: Map<string, Moment>;
+  standalone: number;
   episodes: Set<number>;
   seconds: number;
 }) {
   const movies = [...day.works.values()].filter((m) => m.type === "Movie").length;
-  const shows = day.works.size - movies;
+  const shows = day.works.size - movies - day.standalone;
+  const known = day.episodes.size - day.standalone;
   return [
     movies ? movies + " 部电影" : null,
-    shows ? shows + " 部剧" + (day.episodes.size ? "（" + day.episodes.size + " 集）" : "") : null,
+    shows ? shows + " 部剧" + (known ? "（" + known + " 集）" : "") : null,
+    day.standalone ? day.standalone + " 集未关联剧集" : null,
     duration(day.seconds),
   ]
     .filter(Boolean)

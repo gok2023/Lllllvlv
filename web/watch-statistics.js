@@ -1902,6 +1902,7 @@
         const occurrence = occurrences.get(stamp) ?? 0;
         occurrences.set(stamp, occurrence + 1);
         const isEpisode = record.type === "Episode";
+        const standalone = isEpisode && !record.seriesId;
         if (isEpisode && !episodes.has(record.itemId)) episodes.set(record.itemId, episodes.size);
         // Keep actual start times, including those on either side of a time-of-day boundary.
         // Opaque ordinals let the diary group a continuous run and count distinct episodes.
@@ -1910,8 +1911,8 @@
           work,
           title: mediaMapCache.get(work)?.name || record.media?.seriesName || record.name,
           at: +record.start,
-          linked: linkedItems.has(work),
-          type: record.type === "Movie" ? "Movie" : "Series",
+          linked: !standalone && linkedItems.has(work),
+          type: standalone ? "Episode" : record.type === "Movie" ? "Movie" : "Series",
           seasonNumber: record.media?.seasonNumber,
           episodeNumber: record.media?.episodeNumber,
           episode: isEpisode ? episodes.get(record.itemId) : undefined,

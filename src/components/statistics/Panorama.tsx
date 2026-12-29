@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, LayoutGrid, RotateCcw } from "lucide-react";
+import { DayScale } from "./DayScale";
 import { composition, sheetSize, type Cover, type Panorama as Timeline } from "./composition";
 import {
   daySummary,
@@ -26,6 +27,7 @@ interface Props {
   seek: (n: number) => void;
   inspect: (scene: Moment) => void;
   replay: () => void;
+  refocus: (node: HTMLElement | null) => void;
 }
 
 export function CoverFace({
@@ -39,7 +41,7 @@ export function CoverFace({
   visits: number;
   entry: Moment;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [broken, setBroken] = useState<string>();
   const m = entry;
   return (
     <span className="wall-face" data-tone={cover.at % 5}>
@@ -49,13 +51,21 @@ export function CoverFace({
           {m.title}
         </bdi>
         <small>
-          {visits > 1 ? "看过 " + visits + " 天" : m.type === "Movie" ? "电影" : "剧集"}
+          {visits > 1
+            ? "看过 " + visits + " 天"
+            : m.type === "Movie"
+              ? "电影"
+              : m.type === "Episode"
+                ? "未关联剧集"
+                : "剧集"}
         </small>
       </span>
-      {image && !failed && (
-        <img src={image} alt="" draggable={false} onError={() => setFailed(true)} />
+      {image && image !== broken && (
+        <img src={image} alt="" draggable={false} onError={() => setBroken(image)} />
       )}
-      {image && !failed && visits > 1 && <span className="wall-visits">看过 {visits} 天</span>}
+      {image && image !== broken && visits > 1 && (
+        <span className="wall-visits">看过 {visits} 天</span>
+      )}
     </span>
   );
 }
@@ -74,12 +84,14 @@ export function Panorama({
   inspect,
   openCalendar,
   replay,
+  refocus,
   pause,
 }: Props) {
   const board = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [focused, setFocused] = useState<string>();
   const [month, setMonth] = useState<number>();
+  const [tabStop, setTabStop] = useState<string>();
   const { days, first, last, calendar } = timeline;
   const complete = frame === days.length;
   const index = Math.min(frame, days.length - 1);
@@ -88,7 +100,6 @@ export function Panorama({
   const pages = Math.ceil(timeline.covers.length / sheetSize);
   const preview = complete && covers.find((c) => c.first.work === focused);
   const highlighted = complete && month !== undefined ? calendar?.[month] : undefined;
-  const position = timeline.position(index);
   const sameYear = first.year === last.year;
   const lunar = edition === "scroll" && !complete ? scrollStamp(current) : null;
   const pageStart = covers[0].first;
@@ -103,6 +114,21 @@ export function Panorama({
   }, []);
   const poses = composition(size.w, size.h, covers.length, complete, edition, !showPosters);
   const format = showPosters ? "海报" : "片名";
+  const tabCard =
+    covers.find((c) => c.first.work === tabStop) ?? covers[complete ? 0 : covers.length - 1];
+  function navigate(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const dir = edition === "scroll" ? -1 : 1;
+    const next = { ArrowLeft: i - dir, ArrowRight: i + dir, Home: 0, End: covers.length - 1 }[
+      e.key
+    ];
+    if (next === undefined) return;
+    e.stopPropagation();
+    e.preventDefault();
+    board.current
+      ?.querySelectorAll<HTMLButtonElement>(".wall-cover")
+      [next]?.focus({ preventScroll: true });
+  }
   return (
     <section className="recap-panorama" data-complete={complete} aria-label="按天回顾">
       <div className="wall-board" ref={board}>
@@ -123,7 +149,7 @@ export function Panorama({
           ) : (
             <div className="wall-dates">
               {lunar && <span>{lunar.date} · </span>}
-              {day.works.size} 部作品
+              {day.works.size} {day.standalone ? "个条目" : "部作品"}
             </div>
           )}
           <div className="wall-separator" />
@@ -131,13 +157,15 @@ export function Panorama({
             <>
               <div className="wall-total">
                 {timeline.covers.length}
-                <span> 部作品</span>
+                <span>{timeline.hasStandalone ? " 个条目" : " 部作品"}</span>
               </div>
               <div className="wall-small">{days.length} 个观影日</div>
               {timeline.highlights.map(({ label, entry }) => (
                 <button
                   key={label}
                   className="wall-detail wall-highlight"
+                  data-return={label}
+                  ref={refocus}
                   title={entry.date + " · " + daySummary(days[timeline.byDate.get(entry.day)!])}
                   aria-label={label + "，查看 " + entry.date + " 的记录"}
                   onClick={() => inspect(entry)}
@@ -150,7 +178,8 @@ export function Panorama({
                 {highlighted ? (
                   <>
                     <strong>
-                      {highlighted.month + 1} 月 · {highlighted.works.size} 部作品
+                      {highlighted.month + 1} 月 · {highlighted.works.size}{" "}
+                      {highlighted.hasStandalone ? "个条目" : "部作品"}
                     </strong>
                     {highlighted.days.length} 天 · {duration(highlighted.seconds)}
                   </>
@@ -184,7 +213,11 @@ export function Panorama({
                     <bdi dir="auto">{m.title}</bdi>
                   </h2>
                 ))}
-                {day.works.size > 2 && <span>还有 {day.works.size - 2} 部</span>}
+                {day.works.size > 2 && (
+                  <span>
+                    还有 {day.works.size - 2} {day.standalone ? "个条目" : "部"}
+                  </span>
+                )}
               </div>
               <div className="wall-small" title={daySummary(day)}>
                 {day.episodes.size > 0 && (
@@ -194,7 +227,12 @@ export function Panorama({
                 )}
                 播放 {duration(day.seconds)}
               </div>
-              <button className="wall-detail" onClick={() => inspect(current)}>
+              <button
+                className="wall-detail"
+                ref={refocus}
+                data-return="day"
+                onClick={() => inspect(current)}
+              >
                 查看这一天
                 <ArrowRight size={14} />
               </button>
@@ -216,6 +254,10 @@ export function Panorama({
                 key={m.work}
                 type="button"
                 className="wall-cover"
+                ref={refocus}
+                data-return={"cover-" + m.work}
+                tabIndex={tabCard === cover ? 0 : -1}
+                onKeyDown={(e) => navigate(e, i)}
                 data-current={!complete && day.works.has(m.work)}
                 data-dimmed={!!highlighted && !highlighted.works.has(m.work)}
                 data-small={!complete && i < covers.length - 5}
@@ -229,7 +271,10 @@ export function Panorama({
                 onPointerMove={(e) => {
                   if (playing && e.pointerType === "mouse" && (e.movementX || e.movementY)) pause();
                 }}
-                onFocus={() => setFocused(m.work)}
+                onFocus={() => {
+                  setTabStop(m.work);
+                  setFocused(m.work);
+                }}
                 onBlur={() => setFocused(undefined)}
                 onClick={() => inspect(m)}
               >
@@ -278,12 +323,28 @@ export function Panorama({
           <div className="wall-months" role="group" aria-label="打开月历，短线代表当月的观影天数">
             {calendar.map((bucket, i) => {
               const label = bucket.days.length
-                ? `${i + 1} 月 · ${bucket.days.length} 天 · ${bucket.works.size} 部，打开月历`
+                ? `${i + 1} 月 · ${bucket.days.length} 天 · ${bucket.works.size} ${bucket.hasStandalone ? "个条目" : "部"}，打开月历`
                 : `${i + 1} 月没有开播记录`;
               return (
                 <button
                   key={bucket.month}
+                  ref={refocus}
+                  data-return={"month-" + i}
                   disabled={!bucket.days.length}
+                  onKeyDown={(e) => {
+                    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+                    const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+                    if (!d) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const months =
+                      e.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>("button");
+                    for (let j = i + d; months[j]; j += d)
+                      if (!months[j].disabled) {
+                        months[j].focus({ preventScroll: true });
+                        break;
+                      }
+                  }}
                   title={label}
                   aria-label={label}
                   onMouseEnter={() => {
@@ -309,37 +370,14 @@ export function Panorama({
             })}
           </div>
         ) : (
-          <div className="wall-scale">
-            <div className="wall-line" aria-hidden="true">
-              <span className="wall-fill" style={{ width: position * 100 + "%" }} />
-              {timeline.marks.map((x) => (
-                <i key={x} style={{ left: x * 100 + "%" }} data-passed={x <= position} />
-              ))}
-              <span className="wall-needle" style={{ left: position * 100 + "%" }} />
-              {timeline.labels.map((l) => (
-                <span
-                  className="wall-label"
-                  key={l.x}
-                  style={{ left: l.x * 100 + "%", transform: `translateX(${-100 * l.x}%)` }}
-                >
-                  {l.label}
-                </span>
-              ))}
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={Math.max(1, days.length - 1)}
-              step={days.length === 1 ? 0.5 : 1}
-              disabled={days.length === 1}
-              value={days.length === 1 ? 0.5 : index}
-              aria-label="按有开播记录的日期浏览"
-              aria-valuetext={current.date + " " + daySummary(day)}
-              onPointerDown={pause}
-              onChange={(e) => seek(Number(e.currentTarget.value))}
-              onKeyDown={(e) => e.stopPropagation()}
-            />
-          </div>
+          <DayScale
+            timeline={timeline}
+            index={index}
+            seek={seek}
+            inspect={inspect}
+            pause={pause}
+            refocus={refocus}
+          />
         )}
         <button className="wall-finish" onClick={() => (complete ? replay() : seek(days.length))}>
           {complete ? <RotateCcw size={15} /> : <LayoutGrid size={15} />}
