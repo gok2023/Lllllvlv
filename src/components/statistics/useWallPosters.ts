@@ -7,6 +7,7 @@ export function useWallPosters(
   scope: string | undefined,
   visible: Cover[],
   enabled: boolean,
+  newestFirst: boolean,
 ) {
   // Keep only the open dialog's recent thumbnails. A second visit to the same
   // series, changing editions or a pause must not re-request its cover.
@@ -35,9 +36,13 @@ export function useWallPosters(
     }
     if (!enabled) return;
     const timer = window.setTimeout(() => {
-      // Start at the leading edge, even when the user drags directly to December.
-      for (let i = visible.length - 1; i >= 0 && jobs.size < 3; i--) {
-        const { work: itemId, seasonNumber, linked } = visible[i].first;
+      // Load today's foreground first while playing, then follow reading order on the wall.
+      for (let i = 0; i < visible.length && jobs.size < 3; i++) {
+        const {
+          work: itemId,
+          seasonNumber,
+          linked,
+        } = visible[newestFirst ? visible.length - 1 - i : i].first;
         if (!linked || jobs.has(itemId) || posters.has(itemId)) continue;
         const requestId = crypto.randomUUID();
         jobs.set(itemId, requestId);
@@ -72,6 +77,6 @@ export function useWallPosters(
       }
     }, 80);
     return () => window.clearTimeout(timer);
-  }, [scope, visible, enabled, watchItem, posters]);
+  }, [scope, visible, enabled, watchItem, posters, newestFirst]);
   return posters;
 }

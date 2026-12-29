@@ -1,0 +1,503 @@
+/* Keep the same controls and reading direction in all six editions. */
+.watch-recap button:not(:disabled),
+.watch-recap select {
+  cursor: pointer;
+}
+.watch-recap :is(.diary-return, .diary-actions, .diary-related, .diary-date, .calendar-month) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.watch-recap .diary-return {
+  width: max-content;
+  padding: 6px;
+  color: var(--accent-ink);
+  font-size: 14px;
+}
+.diary-date strong {
+  font: 600 clamp(14px, 1.48vw, 21px)/1.4 var(--reading);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.diary-date button,
+.calendar-month button {
+  width: 32px;
+  height: 32px;
+}
+.watch-recap .diary-related {
+  font-size: clamp(11px, 1.04cqw, 15px);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+.diary-related button {
+  padding: 5px;
+  gap: 2px;
+  font-size: inherit;
+  color: var(--art-accent);
+}
+.diary-dates {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  padding: 4px;
+  gap: 3px;
+  color: var(--accent-ink);
+  border-bottom: 1px dotted currentColor;
+}
+.diary-dates:hover {
+  background: var(--wash);
+  border-bottom-style: solid;
+}
+.diary-actions {
+  justify-content: center;
+}
+.recap-speed select {
+  color: var(--ink);
+  background: var(--stock);
+  font: 500 13px/1.3 var(--reading);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 5px 6px;
+  margin-right: 7px;
+}
+.watch-recap select:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+.watch-recap[data-axis="day"] .recap-stage {
+  grid-template-columns: 52% 48%;
+}
+.watch-recap[data-axis="day"] .recap-work {
+  margin: 0;
+  padding: 0;
+  width: 84%;
+  height: 93%;
+  gap: 1.5cqh;
+  align-items: center;
+  text-align: center;
+  border: 0;
+}
+.watch-recap[data-axis="day"] .recap-folio {
+  align-items: center;
+  text-align: center;
+}
+.watch-recap[data-axis="day"] .recap-poster {
+  height: min(50cqh, 32cqw);
+}
+.watch-recap[data-axis="day"] .recap-folio[data-has-poster="false"] .recap-title {
+  font-size: clamp(22px, min(3.5cqw, 7cqh), 52px);
+  max-height: 46cqh;
+}
+.watch-recap[data-axis="day"] .recap-folio[data-vertical="true"] .recap-title {
+  font-size: 4cqh;
+  max-height: 54cqh;
+}
+.watch-recap[data-axis="day"][data-edition="scroll"] .recap-stage {
+  grid-template-columns: 48% 52%;
+}
+.watch-recap[data-axis="day"][data-edition="scroll"] .day-book {
+  grid-column: 2;
+  grid-row: 1;
+}
+.diary-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: 4.5cqh 3.35cqw;
+  background: color-mix(in srgb, var(--stock) 92%, transparent);
+  border-inline-end: 1px solid var(--hairline);
+}
+.watch-recap[data-edition="scroll"] .diary-panel {
+  border-inline-end: none;
+  border-inline-start: 1px solid var(--hairline);
+}
+.book-heading,
+.book-parts,
+.book-band h3 {
+  display: flex;
+  align-items: center;
+}
+.book-heading,
+.book-band h3 {
+  justify-content: space-between;
+  gap: 8px;
+}
+.book-heading {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.book-heading strong {
+  font: 550 clamp(15px, 1.55cqw, 23px)/1.45 var(--reading);
+}
+.book-heading span,
+.calendar-summary,
+.calendar-hint {
+  color: var(--soft-ink);
+  font: 400 clamp(11px, 1.04cqw, 15px)/1.5 var(--reading);
+}
+.book-parts {
+  margin-top: 2.3cqh;
+  gap: clamp(3px, 0.56cqw, 9px);
+  flex-shrink: 0;
+}
+.book-parts button {
+  padding: 5px clamp(6px, 0.75cqw, 12px);
+  color: var(--soft-ink);
+  font-size: clamp(12px, 1cqw, 15px);
+  border: 1px solid var(--hairline);
+}
+.book-parts button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--stock);
+}
+.book-list {
+  min-height: 0;
+  margin-top: 1.6cqh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline) transparent;
+  padding: 0 4px 4px;
+  margin-inline: -4px;
+}
+.book-band h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  background: var(--stock);
+  padding: 1.5cqh 8px;
+  color: var(--accent-ink);
+  font: 550 clamp(12px, 1.14cqw, 16px)/1.4 var(--reading);
+  border-bottom: 1px solid var(--hairline);
+}
+.book-band h3 span:last-child {
+  font-weight: 400;
+  font-size: 0.9em;
+}
+.watch-recap .book-entry {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr) auto;
+  justify-items: start;
+  width: 100%;
+  gap: 10px;
+  padding: clamp(8px, 1.85cqh, 17px) 10px;
+  text-align: start;
+  font: 500 clamp(13px, 1.15cqw, 17px)/1.4 var(--reading);
+  border-radius: 0;
+  border-inline-start: 3px solid transparent;
+  border-top: 1px solid var(--hairline);
+  scroll-margin: 40px 0 6px;
+}
+.book-entry time {
+  color: var(--soft-ink);
+  font-variant-numeric: tabular-nums;
+}
+.watch-recap .book-entry:is([data-together="true"], :first-of-type) {
+  border-top-color: transparent;
+}
+.watch-recap .book-entry[aria-current="true"] {
+  background: var(--wash);
+  border-inline-start-color: var(--accent-ink);
+}
+.book-entry[aria-current="true"] time {
+  color: var(--accent-ink);
+}
+.book-name {
+  max-width: 100%;
+  min-width: 0;
+}
+.book-name bdi,
+.book-name small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.book-name small,
+.book-entry > span:last-child {
+  font-size: clamp(11px, 1.02cqw, 15px);
+  color: var(--soft-ink);
+}
+.book-name small {
+  margin-top: 2px;
+}
+.book-entry > span:last-child {
+  justify-self: end;
+}
+.day-book:has(.book-band:only-child .book-entry:only-of-type) .book-list {
+  flex: none;
+}
+.recap-calendar {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 53% 47%;
+  grid-template-rows: minmax(0, 1fr);
+}
+.watch-recap[data-edition="scroll"] .recap-calendar {
+  grid-template-columns: 47% 53%;
+}
+.watch-recap[data-edition="scroll"] .calendar-book {
+  grid-column: 2;
+  grid-row: 1;
+}
+.watch-recap[data-axis="calendar"] .recap-original[data-full="false"] img {
+  opacity: 0.52;
+}
+.calendar-month {
+  justify-content: space-between;
+}
+.calendar-month label {
+  position: relative;
+  display: flex;
+  gap: 0.7cqw;
+  align-items: center;
+  font: 500 clamp(19px, 2cqw, 32px)/1.2 var(--display);
+  padding: 3px 7px;
+}
+.calendar-month label:has(select:focus-visible),
+.diary-dates:has(select:focus-visible) {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+.calendar-month select,
+.diary-dates select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+}
+.calendar-summary,
+.calendar-hint {
+  margin-top: 1cqh;
+  text-align: center;
+}
+.calendar-week,
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(3px, 0.48cqw, 7px);
+  text-align: center;
+}
+.calendar-week {
+  margin: 2.6cqh 0 1.5cqh;
+  color: var(--soft-ink);
+  font-size: clamp(12px, 1.06cqw, 16px);
+}
+.calendar-grid {
+  flex: 1;
+  min-height: 0;
+}
+.calendar-grid > span,
+.calendar-grid > button {
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  padding: 0;
+  font: 500 clamp(13px, min(1.53cqw, 3.9cqh), 24px)/1.2 var(--reading);
+}
+.calendar-grid > span {
+  opacity: 0.46;
+}
+.calendar-grid > button {
+  gap: 4px;
+  background: var(--wash);
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+}
+.watch-recap .calendar-grid > button:is([aria-current="date"], :hover, :focus-visible) {
+  color: var(--stock);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.calendar-dots {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.calendar-dots i {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.calendar-hint {
+  margin-top: 2cqh;
+  font-size: clamp(11px, 0.96cqw, 14px);
+}
+.calendar-print {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+  margin: 0 3.2cqw;
+}
+.calendar-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 1.15cqw;
+}
+.calendar-caption strong {
+  font: 400 min(4.9cqw, 10cqh)/1.1 var(--display);
+  letter-spacing: -0.04em;
+}
+.calendar-caption span {
+  font-size: clamp(12px, 1.24cqw, 18px);
+}
+.calendar-covers {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-block: 4cqh;
+  width: 100%;
+}
+.watch-recap button.calendar-cover {
+  display: block;
+  position: relative;
+  width: min(15cqw, 25cqh);
+  aspect-ratio: 2/3;
+  white-space: normal;
+  flex-shrink: 0;
+  border-radius: 1px;
+}
+.calendar-covers[data-format="poster"] .calendar-cover + .calendar-cover {
+  margin-inline-start: -3cqw;
+}
+.calendar-covers[data-format="type"] {
+  gap: 1cqw;
+}
+.calendar-covers[data-format="type"][data-count="3"] button.calendar-cover {
+  width: min(12.5cqw, 24cqh);
+}
+.calendar-covers[data-count="1"] button.calendar-cover {
+  width: min(20cqw, 28cqh);
+}
+.watch-recap:where([data-edition="night"], [data-edition="bloom"], [data-edition="premiere"])
+  .calendar-covers[data-format="poster"]:not([data-count="1"])
+  .calendar-cover:first-child {
+  rotate: -4deg;
+}
+.watch-recap:where([data-edition="night"], [data-edition="bloom"], [data-edition="premiere"])
+  .calendar-covers[data-format="poster"]:not([data-count="1"])
+  .calendar-cover:last-child {
+  rotate: 4deg;
+}
+.calendar-cover:is(:hover, :focus-visible) {
+  z-index: 4;
+}
+.calendar-cover .wall-type bdi {
+  font-size: clamp(15px, 1.55cqw, 24px);
+}
+.calendar-cover .wall-type small {
+  font-size: clamp(10px, 0.94cqw, 14px);
+}
+.calendar-movies {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font: 500 clamp(16px, min(2cqw, 4.5cqh), 32px)/1.32 var(--display);
+}
+.calendar-movies bdi + bdi::before {
+  content: "、";
+}
+.calendar-print .calendar-summary {
+  color: inherit;
+}
+.watch-recap .calendar-print .diary-actions {
+  gap: 2cqw;
+}
+@media (max-width: 1110px) {
+  .recap-head > .recap-group button svg {
+    display: none;
+  }
+  .watch-recap .diary-return {
+    gap: 4px;
+    padding-inline: 0;
+    font-size: 13px;
+  }
+  .recap-speed select {
+    margin-right: 0;
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 920px) {
+  .recap-head,
+  .recap-foot {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .recap-editions button {
+    padding-inline: 4px;
+  }
+  .watch-recap .recap-appreciate {
+    padding-inline: 5px;
+  }
+  .recap-transport {
+    gap: 1px;
+  }
+}
+@container (max-width:1080px) {
+  .book-heading span {
+    display: none;
+  }
+}
+@container (max-width:920px) {
+  .book-parts button {
+    padding: 4px 5px;
+  }
+  .watch-recap .book-entry {
+    gap: 5px;
+    padding-inline: 5px;
+    grid-template-columns: 3.4em minmax(0, 1fr) auto;
+  }
+}
+@container (max-height:440px) {
+  .diary-panel {
+    padding-block: 3cqh;
+  }
+  .watch-recap[data-axis="day"] .recap-poster {
+    height: 41cqh;
+  }
+  .diary-related button {
+    padding-block: 1px;
+  }
+  .calendar-week {
+    margin: 1.5cqh 0 1cqh;
+  }
+  .calendar-cover .wall-type {
+    padding: 7px;
+  }
+  .calendar-cover .wall-type bdi {
+    font-size: 14px;
+    -webkit-line-clamp: 3;
+  }
+  .calendar-hint {
+    margin-top: 1cqh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-grid {
+    animation: wr-fade 0.23s ease-out;
+  }
+  .calendar-cover .wall-face {
+    animation: wr-fade 0.24s ease-out;
+  }
+  .calendar-cover:hover .wall-face {
+    scale: 1.045;
+  }
+}

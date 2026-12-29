@@ -1888,9 +1888,9 @@
   // Never turn a clipped midnight boundary or an estimated duration into a start time.
   function prepareRecap(activities) {
     const scenes = [];
+    const episodes = new Map();
+    const occurrences = new Map();
     for (let i = activities.length - 1; i >= 0; i--) {
-      let scene;
-      const episodes = new Set();
       for (const record of activities[i].records) {
         if (
           +record.start !== +record.clippedStart ||
@@ -1898,42 +1898,34 @@
         )
           continue;
         const work = String(record.seriesId || record.itemId);
-        const type = record.type === "Movie" ? "Movie" : "Series";
-        const seasonNumber = record.media?.seasonNumber;
-        const day = dayKey(record.start);
-        if (
-          !scene ||
-          scene.work !== work ||
-          scene.seasonNumber !== seasonNumber ||
-          dayKey(new Date(scene.at)) !== day
-        ) {
-          const title = mediaMapCache.get(work)?.name || record.media?.seriesName || record.name;
-          scene = {
-            key: `${+record.start}@${work}`,
-            work,
-            title,
-            at: +record.start,
-            linked: linkedItems.has(work),
-            type,
-            seasonNumber,
-            episodeNumber: record.media?.episodeNumber,
-            episodes: 0,
-            seconds: 0,
-          };
-          episodes.clear();
-          scenes.push(scene);
-        }
-        if (record.type === "Episode") episodes.add(record.itemId);
-        scene.episodes = episodes.size;
-        scene.seconds += record.clippedSeconds;
+        const stamp = `${+record.start}@${work}`;
+        const occurrence = occurrences.get(stamp) ?? 0;
+        occurrences.set(stamp, occurrence + 1);
+        const isEpisode = record.type === "Episode";
+        if (isEpisode && !episodes.has(record.itemId)) episodes.set(record.itemId, episodes.size);
+        // Keep actual start times, including those on either side of a time-of-day boundary.
+        // Opaque ordinals let the diary group a continuous run and count distinct episodes.
+        scenes.push({
+          key: `${stamp}/${occurrence}`,
+          work,
+          title: mediaMapCache.get(work)?.name || record.media?.seriesName || record.name,
+          at: +record.start,
+          linked: linkedItems.has(work),
+          type: record.type === "Movie" ? "Movie" : "Series",
+          seasonNumber: record.media?.seasonNumber,
+          episodeNumber: record.media?.episodeNumber,
+          episode: isEpisode ? episodes.get(record.itemId) : undefined,
+          activity: i,
+          seconds: record.clippedSeconds,
+        });
       }
     }
     const period = [$("rangeHint").textContent.replace(/^统计时间：/, ""), state.focus?.label]
       .filter(Boolean)
       .join(" · ");
-    const year =
-      state.period === "year" && state.focus?.type !== "day" ? now().getFullYear() : undefined;
-    const data = { scope: state.snapshot.itemLinks?.scope, period, year, scenes };
+    const daySelected = state.focus?.type === "day";
+    const year = state.period === "year" && !daySelected ? now().getFullYear() : undefined;
+    const data = { scope: state.snapshot.itemLinks?.scope, period, year, daySelected, scenes };
     const button = $("recapBtn");
     button.disabled = !scenes.length;
     button.title = scenes.length

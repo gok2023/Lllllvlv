@@ -183,6 +183,23 @@
   overflow: hidden;
   text-wrap: balance;
 }
+.wall-names {
+  display: grid;
+  gap: 0.8cqh;
+  min-height: 1.3em;
+}
+.wall-names .wall-name:not(:only-child) {
+  -webkit-line-clamp: 1;
+  font-size: clamp(15px, min(1.91cqw, 4.6cqh), 29px);
+  text-wrap: nowrap;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+}
+.wall-names > span {
+  color: var(--soft-ink);
+  font-size: 0.9em;
+}
 .wall-total {
   font: 400 clamp(28px, 4.2cqw, 64px)/1.2 var(--display);
 }
@@ -192,12 +209,37 @@
 .wall-small {
   margin-top: 1.5cqh;
 }
+.wall-episodes {
+  display: block;
+  margin-bottom: 0.65cqh;
+  color: var(--scene-accent);
+}
 .watch-recap .wall-detail {
   color: var(--scene-accent);
   margin-top: 2cqh;
   padding: 6px 0;
   border-bottom: 1px solid currentColor;
   border-radius: 0;
+}
+.watch-recap .wall-highlight {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  padding-block: 5px;
+  font-size: clamp(11px, 1.08cqw, 16px);
+  text-align: start;
+  white-space: normal;
+  border-color: color-mix(in srgb, currentColor 50%, transparent);
+}
+.wall-highlight time {
+  margin-inline-start: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+.watch-recap[data-edition="scroll"] .wall-highlight {
+  margin-inline-start: auto;
+}
+.watch-recap .wall-highlight + .wall-highlight {
+  margin-top: 0.4cqh;
 }
 .wall-instruction {
   font-size: clamp(11px, 1cqw, 14px);
@@ -216,8 +258,8 @@
 .wall-pages {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  margin-top: 1.7cqh;
+  gap: 7px;
+  font-size: clamp(12px, 1.15cqw, 16px);
 }
 .wall-pages button {
   width: 30px;
@@ -255,6 +297,11 @@
   inset: 0;
   border: 1px solid #fcf6df60;
   pointer-events: none;
+}
+.recap-panorama[data-complete="false"]
+  .wall-cover[data-current="false"]:not(:hover, :focus-visible)
+  .wall-face {
+  opacity: 0.71;
 }
 .wall-cover[data-current="true"] {
   z-index: 1;
@@ -335,9 +382,6 @@
   font: 500 12px/1.35 var(--reading);
   border-radius: 3px;
 }
-.recap-panorama[data-complete="false"] .wall-cover[data-current="false"] .wall-visits {
-  display: none;
-}
 .wall-cover[data-dimmed="true"] .wall-face {
   opacity: 0.26;
 }
@@ -370,7 +414,7 @@
   border-top: 1px solid var(--hairline);
 }
 .wall-counter {
-  min-width: 6em;
+  min-width: 7.2em;
   color: var(--accent-ink);
   font: 500 clamp(12px, 1.1cqw, 16px) var(--reading);
 }
@@ -480,21 +524,34 @@
     transition: object-position 1.2s cubic-bezier(0.21, 0.52, 0.29, 1);
   }
   .watch-recap button.wall-cover {
-    transition: transform 0.73s cubic-bezier(0.26, 0.04, 0.16, 1);
+    transition: transform var(--shift, 720ms) var(--glide, cubic-bezier(0.26, 0.04, 0.16, 1));
+    /* Fade on first mount only. Existing covers stay visible as they settle into the wall. */
+    animation: wr-fade 0.24s ease-out backwards;
   }
   .watch-recap .recap-panorama[data-complete="true"] button.wall-cover {
-    transition: transform 1.3s cubic-bezier(0.53, 0.06, 0.11, 1);
+    transition: transform var(--settle, 1.05s) var(--glide, cubic-bezier(0.53, 0.06, 0.11, 1))
+      var(--delay, 0ms);
   }
   .wall-face {
     transition:
       scale 0.22s ease-out,
       box-shadow 0.28s,
       opacity 0.23s;
-    animation: var(--entrance) var(--duration) cubic-bezier(0.2, 0.66, 0.2, 1) backwards;
   }
-  .wall-name,
+  .wall-cover[data-current="true"] .wall-face {
+    animation: var(--arrive, var(--entrance)) var(--duration) var(--glide, ease-out)
+      var(--delay, 0ms) backwards;
+  }
+  .recap-panorama:has(.wall-scale input:active) :is(.wall-cover, .wall-face) {
+    transition: none;
+    animation: none;
+  }
+  .wall-names,
   .wall-months {
-    animation: wr-dissolve 0.34s ease-out;
+    animation: var(--entrance) min(var(--duration), 440ms) ease-out;
+  }
+  .wall-episodes {
+    animation: wr-fade 0.32s ease-out;
   }
   .wall-face img {
     animation: wr-fade 0.34s ease-out;
@@ -533,16 +590,21 @@
   .wall-name {
     -webkit-line-clamp: 2;
   }
-  .wall-pages,
+  .wall-date {
+    font-size: min(7cqw, 13.5cqh);
+  }
+  .wall-instruction {
+    height: 3.4em;
+  }
+  .recap-panorama[data-complete="true"] .wall-date:not([data-wide="true"]) {
+    font-size: min(6.4cqw, 12cqh);
+  }
+  .wall-copy .wall-total {
+    font-size: 7.4cqh;
+  }
   .wall-instruction,
   .watch-recap .wall-detail {
     margin-top: 1cqh;
-  }
-  .wall-copy:has(.wall-pages) .wall-date {
-    font-size: min(5.6cqw, 10cqh);
-  }
-  .wall-copy:has(.wall-pages) .wall-total {
-    font-size: 7cqh;
   }
 }
 @container (max-width:760px) {
@@ -569,5 +631,135 @@
   .watch-recap .wall-finish {
     padding: 7px;
     min-width: auto;
+  }
+}
+/* The artwork suggests both where a group comes to rest and how the eye reaches it.
+   No idle loops or independent motion on the controls. */
+.watch-recap[data-edition="night"] {
+  --arrive: wr-tide;
+  --duration: 680ms;
+  --settle: 1.18s;
+  --glide: cubic-bezier(0.21, 0.55, 0.25, 1);
+}
+.watch-recap[data-edition="scroll"] {
+  --arrive: wr-silk;
+  --duration: 600ms;
+  --shift: 635ms;
+  --settle: 0.92s;
+  --glide: cubic-bezier(0.37, 0.05, 0.17, 1);
+}
+.watch-recap[data-edition="premiere"] {
+  --arrive: wr-print;
+  --shift: 380ms;
+  --settle: 0.5s;
+  --glide: cubic-bezier(0.18, 0.82, 0.22, 1);
+}
+.watch-recap[data-edition="bloom"] {
+  --arrive: wr-stem;
+  --duration: 560ms;
+  --shift: 625ms;
+  --glide: cubic-bezier(0.2, 0.68, 0.18, 1);
+}
+.watch-recap[data-edition="court"] {
+  --arrive: wr-inlay;
+  --duration: 510ms;
+  --shift: 575ms;
+  --settle: 0.85s;
+  --glide: cubic-bezier(0.43, 0.02, 0.15, 1);
+}
+.watch-recap[data-edition="paper"] {
+  --arrive: wr-reserve;
+  --duration: 500ms;
+  --shift: 490ms;
+  --settle: 0.72s;
+  --glide: cubic-bezier(0.34, 0, 0.32, 1);
+}
+.watch-recap[data-edition="bloom"] .wall-cover:not([data-small="true"]) .wall-face {
+  transform-origin: 50% 94%;
+}
+.watch-recap[data-edition="bloom"] .wall-cover:nth-child(even) {
+  --growth: 10deg;
+}
+.watch-recap[data-edition="scroll"] .calendar-covers {
+  flex-direction: row-reverse;
+}
+.watch-recap[data-edition="scroll"]
+  .calendar-covers[data-format="poster"]
+  .calendar-cover
+  + .calendar-cover {
+  margin: 0 -3cqw 0 0;
+}
+@keyframes wr-tide {
+  0% {
+    opacity: 0;
+    transform: translateY(10%);
+    clip-path: inset(72% -15% -20%);
+  }
+  55% {
+    opacity: 1;
+    clip-path: inset(0 -15% -20%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(-20%);
+  }
+}
+@keyframes wr-silk {
+  from {
+    clip-path: inset(-10% -7% -10% 103%);
+    transform: translateX(9%);
+  }
+  to {
+    clip-path: inset(-10%);
+    transform: translateX(0);
+  }
+}
+@keyframes wr-print {
+  0% {
+    clip-path: polygon(-5% 0, 0 0, -40% 100%, -50% 100%);
+    transform: translate(-12%, 6%);
+  }
+  72% {
+    clip-path: polygon(-5% -8%, 148% -8%, 110% 110%, -42% 110%);
+    transform: translate(0);
+    box-shadow:
+      7px 3px #dc462f,
+      -4px 0 #f6be53;
+  }
+  100% {
+    clip-path: polygon(-12% -10%, 148% -10%, 110% 110%, -42% 110%);
+    transform: translate(0);
+  }
+}
+@keyframes wr-stem {
+  from {
+    opacity: 0;
+    transform: rotate(var(--growth, -10deg)) scale(0.78) translateY(6%);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+@keyframes wr-inlay {
+  0% {
+    clip-path: polygon(50% 48%, 52% 49%, 52% 51%, 50% 52%, 48% 51%, 48% 49%);
+  }
+  54% {
+    clip-path: polygon(50% -2%, 100% 24%, 100% 76%, 50% 102%, 0 76%, 0 24%);
+  }
+  100% {
+    clip-path: polygon(50% -70%, 135% -20%, 135% 120%, 50% 170%, -35% 120%, -35% -20%);
+  }
+}
+@keyframes wr-reserve {
+  from {
+    opacity: 0;
+    box-shadow: 0 0 30px 8px #766b541f;
+  }
+  to {
+    opacity: 1;
+    box-shadow: 0 1px 8px #0002;
   }
 }

@@ -252,29 +252,15 @@
 .recap-axis text:not([text-anchor]) {
   text-anchor: middle;
 }
-.recap-axis .recap-year {
-  font-size: 21px;
-  letter-spacing: 0.24em;
-  fill: var(--scene-accent);
-  font-weight: 500;
-}
-.recap-day,
 .recap-dial-time {
   font-family: var(--display);
   font-weight: 400;
-  font-size: 110px;
+  font-size: 58px;
   letter-spacing: -0.04em;
-}
-.recap-axis .recap-time {
-  font: 500 20px var(--reading);
-  letter-spacing: 0.08em;
 }
 .recap-dial-date {
   font-size: 16px;
   letter-spacing: 0.06em;
-}
-.recap-dial-time {
-  font-size: 58px;
 }
 .recap-dial-caption {
   font-size: 15px;
@@ -295,10 +281,6 @@
 }
 .watch-recap .recap-hand {
   color: var(--scene-accent);
-}
-.watch-recap[data-axis="date"] .recap-clock-face,
-.watch-recap:not([data-axis="date"]) .recap-date-face {
-  opacity: 0;
 }
 .recap-link-slot {
   height: 15cqh;
@@ -500,7 +482,7 @@
   width: 70%;
   margin-left: 16%;
 }
-.watch-recap[data-edition="premiere"] :is(.recap-title, .recap-day, .recap-dial-time) {
+.watch-recap[data-edition="premiere"] :is(.recap-title, .recap-dial-time) {
   font-weight: 900;
   letter-spacing: -0.03em;
 }
@@ -508,11 +490,6 @@
   text-align: start;
   background: #221e20;
   padding-inline: 0.2em;
-}
-.watch-recap[data-edition="premiere"] .recap-day {
-  font-size: 108px;
-  transform: skew(-9deg);
-  transform-origin: center;
 }
 .watch-recap[data-edition="premiere"] .recap-poster {
   box-shadow: 6px 6px #e24b34;
@@ -551,7 +528,7 @@
   --stock: #092b2b;
   --ink: #faf0d9;
   --accent-ink: #e3bc7d;
-  --entrance: wr-arch;
+  --entrance: wr-inlay;
   --duration: 620ms;
 }
 .watch-recap[data-edition="court"] .recap-stage {
@@ -593,9 +570,6 @@
 .watch-recap[data-edition="paper"] .recap-chronology {
   width: 72%;
 }
-.watch-recap[data-edition="paper"] .recap-day {
-  font-weight: 300;
-}
 .watch-recap[data-edition="paper"] .recap-work {
   align-items: flex-start;
   text-align: start;
@@ -632,10 +606,6 @@
       background-color 0.16s,
       color 0.16s,
       border-color 0.16s;
-  }
-  .recap-date-face,
-  .recap-clock-face {
-    transition: opacity 0.23s;
   }
   .recap-dot {
     transition:
@@ -724,14 +694,6 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@keyframes wr-arch {
-  from {
-    clip-path: ellipse(0% 0% at 50% 45%);
-  }
-  to {
-    clip-path: ellipse(95% 95% at 50% 45%);
   }
 }
 @media (max-width: 1030px), (max-height: 690px) {

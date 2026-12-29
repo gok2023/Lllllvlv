@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   ChevronLeft,
+  ChevronDown,
   ChevronRight,
   Clock3,
   CalendarDays,
@@ -20,6 +22,7 @@ import type { WatchRecapData } from "../../shared/watch-recap";
 import {
   arrange,
   description,
+  dayLabel,
   editions,
   loadChoice,
   saveChoice,
@@ -27,6 +30,7 @@ import {
   type Edition,
   type Moment,
 } from "./recap";
+import { Calendar, DayBook } from "./Diary";
 import { MuseumArt } from "./MuseumArt";
 import { Panorama } from "./Panorama";
 import { panorama, sheetSize } from "./composition";
@@ -36,6 +40,7 @@ import { usePoster } from "./usePoster";
 import { useWallPosters } from "./useWallPosters";
 import "./watch-recap.css";
 import "./panorama.css";
+import "./diary.css";
 
 interface Props {
   data: WatchRecapData;
@@ -46,18 +51,28 @@ interface Props {
 const modes = [
   {
     id: "panorama",
-    name: "全景",
+    name: "按天回顾",
     icon: GalleryHorizontalEnd,
-    hint: "沿时间铺开作品，汇成观影全景",
+    hint: "每个观影日停留一次，最后汇集所有作品",
   },
-  { id: "date", name: "逐幕", icon: CalendarDays, hint: "按日期回看每场开播" },
-  { id: "clock", name: "折成一天", icon: Clock3, hint: "把不同日期的开播放在同一张 24 小时表盘上" },
+  {
+    id: "calendar",
+    name: "观影日历",
+    icon: CalendarDays,
+    hint: "选月份和日期，按时段查看播放记录",
+  },
+  { id: "clock", name: "开播表盘", icon: Clock3, hint: "在 24 小时表盘上比较不同日期的开播时刻" },
   {
     id: "echo",
-    name: "同一刻",
+    name: "同一时刻",
     icon: GalleryVerticalEnd,
     hint: "不同日期，开播时刻相同，精确到分钟",
   },
+] as const;
+const speeds = [
+  { id: "standard", label: "标准", ms: 1800 },
+  { id: "quick", label: "快速", ms: 950 },
+  { id: "gentle", label: "舒缓", ms: 3200 },
 ] as const;
 const formats = [
   { id: "poster", name: "海报", icon: ImageIcon },
@@ -68,7 +83,8 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const reel = useMemo(() => arrange(data.scenes), [data.scenes]);
   const timeline = useMemo(() => panorama(reel.date, data.year), [reel.date, data.year]);
-  const end = reel.date.length;
+  const { days, covers: titles, byDate } = timeline;
+  const end = days.length;
   const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [edition, setEdition] = useState<Edition>(() =>
     loadChoice(
@@ -83,42 +99,73 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     ),
   );
   const format = reel.hasPosters ? preference : "type";
-  const [axis, setAxis] = useState<Axis | "panorama">("panorama");
-  // A live statistics refresh may add more scenes while the end sheet is open.
-  const [cursor, setCursor] = useState<number | null>(reduced ? null : 0);
+  const direct = data.daySelected && end === 1;
+  const [axis, setAxis] = useState<Axis>(direct ? "day" : "panorama");
+  const [speed, setSpeed] = useState(() =>
+    loadChoice(
+      "speed",
+      speeds.map((s) => s.id),
+    ),
+  );
+  const pace = speeds.find((s) => s.id === speed)!.ms;
+  // Keep navigation anchors as dates, not row offsets. A live refresh can insert older days.
+  const [cursor, setCursor] = useState<number | null>(reduced ? null : days[0].first.day);
+  const [gridDate, setGridDate] = useState(timeline.last.day);
   const [sheet, setSheet] = useState(0);
   const [viewArt, setViewArt] = useState(false);
   const [selected, setSelected] = useState(reel.date[0].key);
-  const [playing, setPlaying] = useState(!reduced);
+  const [origin, setOrigin] = useState<{ mode: Exclude<Axis, "day">; key: string }>({
+    mode: "panorama",
+    key: selected,
+  });
+  const [playing, setPlaying] = useState(!reduced && !direct);
   const [opening, setOpening] = useState(false);
   const pendingOpen = useRef<string | undefined>(undefined);
   const [error, setError] = useState("");
   const [broken, setBroken] = useState("");
-  const mode = axis === "echo" && !reel.echo.length ? "date" : axis;
+  const mode = axis === "echo" && !reel.echo.length ? "clock" : axis;
   const wide = mode === "panorama";
-  const list = wide ? reel.date : reel[mode];
-  const frame = cursor === null ? end : Math.min(cursor, end - 1);
-  const complete = frame === end;
-  const sceneIndex = Math.min(frame, end - 1);
-  const index = wide
-    ? sceneIndex
-    : Math.max(
-        0,
-        list.findIndex((m) => m.key === selected),
-      );
-  const current = list[index];
-  const page = Math.min(sheet, Math.ceil(reel.works / sheetSize) - 1);
-  const covers = useMemo(
-    () =>
-      complete
-        ? timeline.covers.slice(page * sheetSize, (page + 1) * sheetSize)
-        : timeline.recent(sceneIndex),
-    [timeline, sceneIndex, page, complete],
-  );
+  const grid = mode === "calendar";
+  const inDay = mode === "day";
+  const complete = cursor === null;
+  const frame = complete ? end : (byDate.get(cursor) ?? 0);
+  const gridIndex = byDate.get(gridDate) ?? end - 1;
+  const anchor = reel.byKey.get(selected) ?? reel.date[0];
+  const selectedDay = byDate.get(anchor.day) ?? 0;
+  const list = inDay ? days[selectedDay].entries : mode === "echo" ? reel.echo : reel.clock;
+  const index =
+    wide || grid
+      ? 0
+      : Math.max(
+          0,
+          list.findIndex((m) => m.key === selected),
+        );
+  const current = wide
+    ? days[Math.min(frame, end - 1)].first
+    : grid
+      ? days[gridIndex].first
+      : list[index];
+  const at = byDate.get(current.day)!;
+  const page = Math.min(sheet, Math.ceil(titles.length / sheetSize) - 1);
+  const covers = useMemo(() => {
+    if (grid) return timeline.onDay(gridIndex);
+    if (!wide) return [];
+    return complete
+      ? timeline.covers.slice(page * sheetSize, (page + 1) * sheetSize)
+      : timeline.recent(frame);
+  }, [grid, gridIndex, wide, complete, timeline, frame, page]);
   const showPosters = format === "poster" && !viewArt;
-  const wall = useWallPosters(watchItem, data.scope, covers, wide && showPosters);
+  const wall = useWallPosters(
+    watchItem,
+    data.scope,
+    covers,
+    (wide || grid) && showPosters,
+    wide && !complete,
+  );
   const partner = (mode === "echo" ? reel.sameMinute : reel.anotherDay).get(current.key);
-  const poster = usePoster(watchItem, data.scope, current, !wide && showPosters);
+  const poster = usePoster(watchItem, data.scope, current, !wide && !grid && showPosters);
+  const dates = timeline.titles.get(current.work)!.visits;
+  const visitIndex = dates.indexOf(at);
   const image = poster && broken !== current.key ? poster.src : undefined;
   const loading = poster === undefined;
   const length = Array.from(current.title).length;
@@ -138,81 +185,137 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       pendingOpen.current = undefined;
       void watchItem({ action: "cancel", scope, itemId, requestId }).catch(() => {});
     };
-  }, [current.work, data.scope, watchItem]);
+  }, [current.work, data.scope, watchItem, viewArt, mode]);
   useEffect(() => {
     const modal = dialog.current!;
     modal.showModal();
     modal.focus({ preventScroll: true });
     const pause = () => setPlaying(false);
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    motion.addEventListener("change", pause);
     window.addEventListener("blur", pause);
     document.addEventListener("visibilitychange", pause);
     return () => {
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", pause);
+      motion.removeEventListener("change", pause);
       modal.close();
     };
   }, []);
-  useEffect(() => {
-    if (!playing) return;
-    if (wide) {
-      const next = timeline.cues.find((i) => i > frame);
-      if (next === undefined) return;
-      const pace = Math.min(1600, Math.max(480, 34000 / timeline.cues.length));
-      const timer = window.setTimeout(
-        () => {
-          setCursor(next === end ? null : next);
-          if (next === end) setPlaying(false);
-        },
-        next === end ? 1450 : frame < 3 ? Math.max(900, pace) : pace,
-      );
-      return () => window.clearTimeout(timer);
-    }
-    const timer = window.setTimeout(() => {
-      const next = list[index + 1];
-      if (next) setSelected(next.key);
-      else setPlaying(false);
-    }, 4800);
-    return () => window.clearTimeout(timer);
-  }, [playing, list, index, wide, frame, end, timeline]);
 
-  function pick(key: string) {
+  useEffect(() => {
+    // The button opening a day is removed with its view. Keep arrow keys in the dialog.
+    const modal = dialog.current;
+    if (!modal?.open || modal.contains(document.activeElement)) return;
+    const active = modal.querySelector<HTMLElement>(
+      ".book-entry[aria-current], .calendar-grid [aria-current]",
+    );
+    (active ?? modal).focus({ preventScroll: true });
+  }, [mode, viewArt, at, complete]);
+
+  useEffect(() => {
+    if (!playing || viewArt || grid) return;
+    const timer = window.setTimeout(
+      () => {
+        if (wide) {
+          setCursor(days[frame + 1]?.first.day ?? null);
+          if (frame + 1 >= end) setPlaying(false);
+        } else if (list[index + 1]) {
+          setSelected(list[index + 1].key);
+          if (index + 2 === list.length) setPlaying(false);
+        } else setPlaying(false);
+      },
+      wide ? pace : 4800,
+    );
+    return () => window.clearTimeout(timer);
+  }, [playing, viewArt, grid, wide, days, frame, end, pace, list, index]);
+
+  function pause() {
     setPlaying(false);
+  }
+  function choose(m: Moment) {
+    pause();
     setError("");
-    setSelected(key);
+    setSelected(m.key);
   }
   function seek(to: number) {
-    setPlaying(false);
+    pause();
     setSheet(0);
-    setCursor(to >= end ? null : Math.max(0, to));
+    setCursor(to >= end ? null : days[Math.max(0, to)].first.day);
+  }
+  function selectGrid(i: number) {
+    if (days[i]) setGridDate(days[i].first.day);
+  }
+  function enterCalendar(i: number) {
+    pause();
+    selectGrid(i);
+    setAxis("calendar");
+  }
+  function inspect(m: Moment) {
+    if (mode !== "day") setOrigin({ mode, key: current.key });
+    choose(m);
+    setAxis("day");
+  }
+  function back() {
+    pause();
+    setError("");
+    if (viewArt) {
+      setViewArt(false);
+      return;
+    }
+    if (inDay) {
+      setAxis(origin.mode);
+      setSelected(origin.key);
+    } else if (grid) setAxis("panorama");
+    else onClose();
   }
   function step(to: number) {
     if (wide) seek(to);
-    else if (list[to]) pick(list[to].key);
+    else if (grid) selectGrid(to);
+    else if (list[to]) choose(list[to]);
   }
-  function inspect(m: Moment) {
-    pick(m.key);
-    setAxis("date");
-  }
-  function changeAxis(next: Axis | "panorama") {
+  function changeAxis(next: Exclude<Axis, "day">) {
     if (next === mode) return;
+    if (next === "calendar") {
+      enterCalendar(at);
+      return;
+    }
     if (next === "echo" && !reel.sameMinute.has(current.key)) {
-      const nearest = reel.echo.reduce((best, m) =>
-        Math.abs(m.at - current.at) < Math.abs(best.at - current.at) ? m : best,
+      choose(
+        reel.echo.reduce((best, m) =>
+          Math.abs(m.at - current.at) < Math.abs(best.at - current.at) ? m : best,
+        ),
       );
-      pick(nearest.key);
-    } else pick(current.key);
+    } else choose(current);
     setAxis(next);
   }
-  function replay() {
+  function replay(from = 0) {
     setSheet(0);
-    setCursor(0);
+    setCursor(days[from].first.day);
+    setAxis("panorama");
     setPlaying(true);
   }
   function play() {
     if (wide && complete) return replay();
-    if (!wide && !playing && index === list.length - 1) pick(list[0].key);
+    if (!wide && !playing && index === list.length - 1) choose(list[0]);
     setError("");
     setPlaying(!playing);
+  }
+  function anotherDate(direction: number) {
+    const day = days[dates[visitIndex + direction]];
+    if (!day) return null;
+    const m = day.works.get(current.work)!;
+    const prev = direction < 0;
+    return (
+      <button
+        title={(prev ? "上一次观看日期" : "下一次观看日期") + " · " + m.date}
+        onClick={() => choose(m)}
+      >
+        {prev && <ChevronLeft size={14} />}
+        {m.year === current.year ? m.monthDay : m.date}
+        {!prev && <ChevronRight size={14} />}
+      </button>
+    );
   }
   async function details() {
     if (!data.scope || !current.linked || opening) return;
@@ -241,10 +344,12 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     }
   }
 
-  const position = wide ? frame : index;
+  const position = wide ? frame : grid ? gridIndex : index;
   const finished = wide ? complete : index === list.length - 1;
   const playName = playing ? "暂停回顾" : finished ? "从头播放" : "播放回顾";
-  const canPlay = wide || list.length > 1;
+  const canPlay = !grid && (wide || list.length > 1);
+  const label = wide ? "个观影日" : "条记录";
+  const previous = modes.find((item) => item.id === origin.mode)!.name;
   return (
     <dialog
       ref={dialog}
@@ -254,14 +359,22 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       aria-label="观影回顾"
       onCancel={(e) => {
         e.preventDefault();
-        if (viewArt) setViewArt(false);
-        else onClose();
+        back();
       }}
       onKeyDown={(e) => {
-        if (viewArt || e.ctrlKey || e.metaKey || e.altKey) return;
-        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        if (e.key === "Tab") pause();
+        if (viewArt || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement)
+          return;
+        const move = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+        if (move) {
           e.preventDefault();
-          step(position + (e.key === "ArrowLeft" ? -1 : 1));
+          if (inDay) {
+            if (days[at + move]) choose(days[at + move].first);
+          } else step(position + move);
+        }
+        if (inDay && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+          e.preventDefault();
+          step(index + (e.key === "ArrowUp" ? -1 : 1));
         }
         if (e.key === " " && !(e.target instanceof HTMLButtonElement) && canPlay) {
           e.preventDefault();
@@ -271,29 +384,59 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     >
       <header className="recap-head">
         <div className="recap-identity">
-          <strong>{viewArt ? "赏画" : "观影回顾"}</strong>
+          {inDay && !viewArt ? (
+            <button className="diary-return" title={"返回" + previous + " (Esc)"} onClick={back}>
+              <ArrowLeft size={16} />
+              返回{previous}
+            </button>
+          ) : (
+            <strong>{viewArt ? "赏画" : "观影回顾"}</strong>
+          )}
           <span title={data.period}>
-            {data.period}　{reel.days} 天 · {reel.works} 部
+            {data.period}　{end} 天 · {titles.length} 部
           </span>
         </div>
-        {!viewArt && (
-          <div className="recap-group" role="group" aria-label="时间轴">
-            {modes.map(({ id, name, icon: Icon, hint }) => {
-              if (id === "echo" && !reel.echo.length) return null;
-              return (
-                <button
-                  key={id}
-                  aria-pressed={id === mode}
-                  title={hint}
-                  onClick={() => changeAxis(id)}
-                >
-                  <Icon size={15} />
-                  {name}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {!viewArt &&
+          (inDay ? (
+            <div className="diary-date">
+              <button
+                disabled={!at}
+                title="上一个观影日 (←)"
+                aria-label="上一个观影日"
+                onClick={() => choose(days[at - 1].first)}
+              >
+                <ChevronLeft size={17} />
+              </button>
+              <strong>
+                {dayLabel(current)}　{current.weekday}
+              </strong>
+              <button
+                disabled={at === end - 1}
+                title="下一个观影日 (→)"
+                aria-label="下一个观影日"
+                onClick={() => choose(days[at + 1].first)}
+              >
+                <ChevronRight size={17} />
+              </button>
+            </div>
+          ) : (
+            <div className="recap-group" role="group" aria-label="时间轴">
+              {modes.map(({ id, name, icon: Icon, hint }) => {
+                if (id === "echo" && !reel.echo.length) return null;
+                return (
+                  <button
+                    key={id}
+                    aria-pressed={id === mode}
+                    title={hint}
+                    onClick={() => changeAxis(id)}
+                  >
+                    <Icon size={15} />
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         <div className="recap-tools">
           {!viewArt && (
             <div className="recap-group" role="group" aria-label="作品呈现">
@@ -326,7 +469,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
             className="recap-close"
             onClick={() => (viewArt ? setViewArt(false) : onClose())}
             aria-label={viewArt ? "返回回顾" : "关闭回顾"}
-            title={viewArt ? "返回回顾 (Esc)" : "关闭回顾 (Esc)"}
+            title={viewArt ? "返回回顾 (Esc)" : "关闭回顾"}
           >
             <X size={19} />
           </button>
@@ -335,18 +478,18 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
 
       <div className="recap-stage">
         <RecapArt key={edition} edition={edition} />
+
         <MuseumArt
           key={"museum/" + edition}
           edition={edition}
           full={viewArt}
-          progress={wide && complete ? 1 : timeline.position(current)}
+          progress={wide && complete ? 1 : timeline.position(at)}
           back={() => setViewArt(false)}
         />
         {!viewArt &&
           (wide ? (
             <Panorama
               timeline={timeline}
-              date={reel.date}
               frame={frame}
               playing={playing}
               edition={edition}
@@ -357,45 +500,67 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
               turnPage={setSheet}
               seek={seek}
               inspect={inspect}
+              openCalendar={enterCalendar}
+              pause={pause}
               replay={replay}
+            />
+          ) : grid ? (
+            <Calendar
+              timeline={timeline}
+              active={gridIndex}
+              select={selectGrid}
+              open={inspect}
+              start={() => replay(gridIndex)}
+              covers={covers}
+              posters={wall}
+              showPosters={showPosters}
             />
           ) : (
             <>
-              <section className="recap-chronology" aria-label="开播时间">
-                <RecapAxis
-                  mode={mode}
+              {inDay ? (
+                <DayBook
+                  day={days[at]}
+                  current={current}
+                  pick={choose}
                   scroll={edition === "scroll"}
-                  list={list}
-                  date={reel.date}
-                  index={index}
-                  select={step}
                 />
-                <div className="recap-link-slot">
-                  {partner && (
-                    <button
-                      key={partner.key}
-                      className="recap-link"
-                      title={`${partner.date} ${partner.time}　${partner.title}`}
-                      onClick={() => pick(partner.key)}
-                    >
-                      <span>
-                        {mode === "echo" ? "同一刻" : "再相逢"} · 相隔{" "}
-                        {Math.abs(partner.day - current.day)} 天
-                      </span>
-                      <span>
-                        {partner.date}　
-                        {mode === "echo" ? <bdi>{partner.title}</bdi> : partner.time}
-                        <ArrowRight size={15} />
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </section>
-
+              ) : (
+                <section className="recap-chronology" aria-label="开播时间">
+                  <RecapAxis
+                    mode={mode}
+                    scroll={edition === "scroll"}
+                    list={list}
+                    date={reel.date}
+                    index={index}
+                    select={step}
+                  />
+                  <div className="recap-link-slot">
+                    {partner && (
+                      <button
+                        key={partner.key}
+                        className="recap-link"
+                        title={partner.date + " " + partner.time + "　" + partner.title}
+                        onClick={() => choose(partner)}
+                      >
+                        <span>
+                          {mode === "echo" ? "同一时刻" : "这部作品还在这天看过"} · 相隔{" "}
+                          {Math.abs(partner.day - current.day)} 天
+                        </span>
+                        <span>
+                          {partner.date}
+                          {" · "}
+                          {mode === "echo" ? <bdi>{partner.title}</bdi> : partner.time}
+                          <ArrowRight size={15} />
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </section>
+              )}
               <section className="recap-work" aria-label="当前作品">
                 <div
                   className="recap-folio"
-                  key={`${edition}/${current.key}/${format}`}
+                  key={`${edition}/${current.work}/${format}`}
                   aria-busy={loading}
                   data-has-poster={!!image || loading}
                   data-vertical={!image && !loading && vertical}
@@ -422,16 +587,50 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
                     {poster?.season && image && <span> · 季海报</span>}
                   </div>
                 </div>
-                {current.linked && (
-                  <button
-                    className="recap-details"
-                    disabled={opening}
-                    onClick={() => void details()}
-                  >
-                    {opening ? "正在打开" : "Jellyfin 详情"}
-                    <ArrowUpRight size={14} />
-                  </button>
+
+                {inDay && dates.length > 1 && (
+                  <div className="diary-related" aria-label="这部作品的其他观看日期">
+                    {anotherDate(-1)}
+                    <label className="diary-dates" title="查看这部作品在所选范围内的全部观看日期">
+                      看过 {dates.length} 天 <ChevronDown size={14} />
+                      <select
+                        aria-label={"跳到《" + current.title + "》的观看日期"}
+                        value={at}
+                        onChange={(e) =>
+                          choose(days[Number(e.currentTarget.value)].works.get(current.work)!)
+                        }
+                      >
+                        {dates.map((d) => {
+                          const m = days[d].works.get(current.work)!;
+                          return (
+                            <option key={m.day} value={d}>
+                              {m.date}　{m.weekday}　{m.time}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+                    {anotherDate(1)}
+                  </div>
                 )}
+                <div className="diary-actions">
+                  {!inDay && (
+                    <button className="recap-details" onClick={() => inspect(current)}>
+                      查看这一天
+                      <ArrowRight size={14} />
+                    </button>
+                  )}
+                  {current.linked && (
+                    <button
+                      className="recap-details"
+                      disabled={opening}
+                      onClick={() => void details()}
+                    >
+                      {opening ? "正在打开" : "Jellyfin 详情"}
+                      <ArrowUpRight size={14} />
+                    </button>
+                  )}
+                </div>
                 {error && (
                   <div role="status" className="recap-error">
                     {error}
@@ -465,7 +664,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
         <button
           className="recap-appreciate"
           aria-pressed={viewArt}
-          title={viewArt ? "返回原来的观看位置" : "收起海报，欣赏馆藏原作"}
+          title={viewArt ? "返回原来的观看位置" : "暂时收起作品，欣赏馆藏原作"}
           onClick={() => {
             setPlaying(false);
             setViewArt(!viewArt);
@@ -474,44 +673,69 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
           <Frame size={16} />
           {viewArt ? "回顾" : "赏画"}
         </button>
-        {!viewArt && (
-          <div className="recap-transport">
-            {!wide && (
-              <span className="recap-count">
-                {index + 1} <span>/ {list.length}</span>
-              </span>
-            )}
-            <button
-              onClick={() => step(position - 1)}
-              disabled={!position}
-              aria-label="上一幕"
-              title="上一幕 (←)"
-            >
-              <ChevronLeft size={18} />
+
+        {!viewArt &&
+          (grid ? (
+            <button className="diary-return" onClick={back}>
+              <ArrowLeft size={15} />
+              返回按天回顾
             </button>
-            <button
-              className="recap-play"
-              disabled={!canPlay}
-              onClick={play}
-              aria-label={playName}
-              title={playName}
-            >
-              {playing ? (
-                <Pause size={15} fill="currentColor" />
+          ) : (
+            <div className="recap-transport">
+              {wide ? (
+                <label className="recap-speed" title="自动回顾速度">
+                  <select
+                    aria-label="按天回顾的播放速度"
+                    value={speed}
+                    onChange={(e) => {
+                      const next = speeds.find((s) => s.id === e.currentTarget.value)!;
+                      setSpeed(next.id);
+                      saveChoice("speed", next.id);
+                    }}
+                  >
+                    {speeds.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               ) : (
-                <Play size={15} fill="currentColor" />
+                <span className="recap-count">
+                  {index + 1} <span>/ {list.length} 条</span>
+                </span>
               )}
-            </button>
-            <button
-              onClick={() => step(position + 1)}
-              disabled={finished}
-              aria-label="下一幕"
-              title="下一幕 (→)"
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-        )}
+              <button
+                onClick={() => step(position - 1)}
+                disabled={!position}
+                aria-label={"上一" + label}
+                title={"上一" + label + (inDay ? " (↑)" : " (←)")}
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                className="recap-play"
+                disabled={!canPlay}
+                onClick={play}
+                aria-label={playName}
+                title={playName}
+              >
+                {playing ? (
+                  <Pause size={15} fill="currentColor" />
+                ) : (
+                  <Play size={15} fill="currentColor" />
+                )}
+              </button>
+              <button
+                onClick={() => step(position + 1)}
+                disabled={finished}
+                aria-label={"下一" + label}
+                title={"下一" + label + (inDay ? " (↓)" : " (→)")}
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          ))}
       </footer>
     </dialog>
   );

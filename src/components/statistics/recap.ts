@@ -1,15 +1,15 @@
 import type { WatchScene } from "../../shared/watch-recap";
 
 export const editions = [
-  { id: "night", name: "夜航", cue: "希德笔下的月光海岸，静静显影" },
+  { id: "night", name: "夜航", cue: "沿希德的月光海岸，海报随潮线依次浮现" },
   { id: "scroll", name: "长卷", cue: "米友仁《云山图》，从右向左展卷" },
-  { id: "premiere", name: "首映", cue: "洛特雷克的剧场海报，斜切换场" },
-  { id: "bloom", name: "花信", cue: "梵高的鸢尾花，轻轻翻页" },
-  { id: "court", name: "星庭", cue: "尼沙普尔的星形瓷砖，层层开合" },
-  { id: "paper", name: "留白", cue: "圆山应举的白鹭，安静换页" },
+  { id: "premiere", name: "首映", cue: "洛特雷克的剧场海报，沿斜线逐张套印" },
+  { id: "bloom", name: "花信", cue: "梵高的鸢尾花，海报从花茎处向两侧舒展" },
+  { id: "court", name: "星庭", cue: "尼沙普尔的星形瓷砖，从中心向外镶嵌" },
+  { id: "paper", name: "留白", cue: "圆山应举的白鹭，一张主图，几枚小印" },
 ] as const;
 export type Edition = (typeof editions)[number]["id"];
-export type Axis = "date" | "clock" | "echo";
+export type Axis = "panorama" | "calendar" | "day" | "clock" | "echo";
 export const pad = (n: number) => String(n).padStart(2, "0");
 
 function daypart(hour: number) {
@@ -86,35 +86,88 @@ function byDay<T>(all: Moment[], identify: (m: Moment) => T) {
 }
 
 export function arrange(scenes: WatchScene[]) {
-  const date = scenes.map(moment);
+  const date = scenes.map(moment).sort((a, b) => a.at - b.at);
   const clock = [...date].sort((a, b) => a.minute - b.minute || a.at - b.at);
   const sameMinute = byDay(date, (m) => m.minute);
   const anotherDay = byDay(date, (m) => m.work);
   const echo = clock.filter((m) => sameMinute.has(m.key));
-  const days = new Set(date.map((m) => m.day)).size;
-  const works = new Set(date.map((m) => m.work)).size;
   const hasPosters = date.some((m) => m.linked);
-  return { date, clock, echo, sameMinute, anotherDay, days, works, hasPosters };
+  return {
+    date,
+    byKey: new Map(date.map((m) => [m.key, m])),
+    clock,
+    echo,
+    sameMinute,
+    anotherDay,
+    hasPosters,
+  };
+}
+
+export function duration(seconds: number) {
+  const value = Math.max(1, Math.round(seconds));
+  if (value < 60) return value + " 秒";
+  const minutes = Math.round(value / 60);
+  if (minutes < 60) return minutes + " 分钟";
+  const rest = minutes % 60;
+  return Math.floor(minutes / 60) + " 小时" + (rest ? " " + rest + " 分钟" : "");
+}
+
+function seasonName(season?: number) {
+  return season === 0 ? "特别篇" : season !== undefined ? `第 ${season} 季` : "";
+}
+
+export function installment(m: Moment) {
+  if (m.type === "Movie") return "电影";
+  const episode = m.episodeNumber !== undefined ? `第 ${m.episodeNumber} 集` : "";
+  return [seasonName(m.seasonNumber), episode].filter(Boolean).join(" · ") || "剧集";
+}
+
+// Only abbreviate an observed, gapless set of episode numbers. Never infer missing episodes.
+export function episodeLabel(entries: Moment[], count: number) {
+  if (!count) return "";
+  const fallback = "剧集共 " + count + " 集";
+  const first = entries[0];
+  const numbers = new Set<number>();
+  for (const m of entries) {
+    if (
+      m.work !== first.work ||
+      m.seasonNumber !== first.seasonNumber ||
+      m.episode === undefined ||
+      m.episodeNumber === undefined
+    )
+      return fallback;
+    numbers.add(m.episodeNumber);
+  }
+  if (numbers.size !== count) return fallback;
+  const sorted = [...numbers].sort((a, b) => a - b);
+  const consecutive = sorted[count - 1] - sorted[0] === count - 1;
+  if (!consecutive && count > 3) return fallback;
+  const numbersLabel =
+    count > 1 && consecutive ? sorted[0] + "–" + sorted[count - 1] : sorted.join("、");
+  return [seasonName(first.seasonNumber), "第 " + numbersLabel + " 集"].filter(Boolean).join(" · ");
+}
+
+export function daySummary(day: {
+  works: Map<string, Moment>;
+  episodes: Set<number>;
+  seconds: number;
+}) {
+  const movies = [...day.works.values()].filter((m) => m.type === "Movie").length;
+  const shows = day.works.size - movies;
+  return [
+    movies ? movies + " 部电影" : null,
+    shows ? shows + " 部剧" + (day.episodes.size ? "（" + day.episodes.size + " 集）" : "") : null,
+    duration(day.seconds),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+export function dayLabel(m: Moment) {
+  return m.year + " 年 " + (m.month + 1) + " 月 " + new Date(m.at).getDate() + " 日";
 }
 
 export function description(m: Moment) {
-  const duration =
-    m.seconds < 60 ? `${Math.round(m.seconds)} 秒` : `${Math.round(m.seconds / 60)} 分钟`;
-  const episode =
-    m.episodes > 1
-      ? `连看 ${m.episodes} 集`
-      : m.episodeNumber !== undefined
-        ? `第 ${m.episodeNumber} 集`
-        : "";
-  const kind =
-    m.type === "Movie"
-      ? "电影"
-      : m.seasonNumber === 0
-        ? "特别篇"
-        : m.seasonNumber !== undefined
-          ? `第 ${m.seasonNumber} 季`
-          : "剧集";
-  return [kind, m.type === "Series" && episode, duration].filter(Boolean).join(" · ");
+  return installment(m) + " · 播放 " + duration(m.seconds);
 }
 
 export function loadChoice<T extends string>(key: string, choices: readonly T[]): T {

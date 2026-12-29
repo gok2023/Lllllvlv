@@ -9,7 +9,9 @@ export interface WatchScene {
   type: "Movie" | "Series";
   seasonNumber?: number;
   episodeNumber?: number;
-  episodes: number;
+  // Ordinals local to this projection. They carry neither source IDs nor archive identity.
+  activity: number;
+  episode?: number;
   seconds: number;
 }
 
@@ -17,5 +19,6 @@ export interface WatchRecapData {
   scope?: string;
   period: string;
   year?: number;
+  daySelected: boolean;
   scenes: WatchScene[];
 }

@@ -5,169 +5,286 @@ export const sheetSize = 96;
 export interface Cover {
   first: Moment;
   at: number;
+  // Index into the ordered list of active local days, once per distinct date.
   visits: number[];
 }
 
+export interface ViewingDay {
+  first: Moment;
+  entries: Moment[];
+  works: Map<string, Moment>;
+  episodes: Set<number>;
+  seconds: number;
+  bands: { name: string; seconds: number; entries: Moment[] }[];
+}
+
+export interface DiaryMonth {
+  year: number;
+  month: number;
+  days: number[];
+  works: Set<string>;
+  seconds: number;
+}
+
+const monthId = (year: number, month: number) => year * 12 + month;
+
 export function panorama(date: Moment[], year?: number) {
   const covers: Cover[] = [];
-  const byWork = new Map<string, Cover>();
-  const days = new Set<number>();
-  const months = new Set<string>();
-  const calendar =
-    year === undefined
-      ? null
-      : Array.from({ length: 12 }, (_, month) => ({
-          number: month + 1,
-          start: -1,
-          days: new Set<number>(),
-          works: new Set<string>(),
-          scenes: 0,
-        }));
-  const stops: number[] = [];
-  const frames = date.map((m, i) => {
-    let cover = byWork.get(m.work);
-    if (calendar && m.year === year) {
-      const bucket = calendar[m.month];
-      if (!bucket.scenes) bucket.start = i;
-      bucket.works.add(m.work);
-      bucket.days.add(m.day);
-      bucket.scenes++;
+  const titles = new Map<string, Cover>();
+  const days: ViewingDay[] = [];
+  const byDate = new Map<number, number>();
+  const months = new Map<number, DiaryMonth>();
+  function monthOf(y: number, m: number) {
+    const key = monthId(y, m);
+    let bucket = months.get(key);
+    if (!bucket) {
+      bucket = { year: y, month: m, days: [], works: new Set(), seconds: 0 };
+      months.set(key, bucket);
     }
-    const month = m.date.slice(0, 7);
-    if (!cover || !months.has(month) || i === date.length - 1) stops.push(i);
+    return bucket;
+  }
+  for (const m of date) {
+    const month = monthOf(m.year, m.month);
+    let day = days.at(-1);
+    if (!day || day.first.day !== m.day) {
+      day = {
+        first: m,
+        entries: [],
+        works: new Map(),
+        episodes: new Set(),
+        seconds: 0,
+        bands: [],
+      };
+      byDate.set(m.day, days.length);
+      month.days.push(days.length);
+      days.push(day);
+    }
+    let band = day.bands.at(-1);
+    if (!band || band.name !== m.daypart) {
+      band = { name: m.daypart, seconds: 0, entries: [] };
+      day.bands.push(band);
+    }
+    band.entries.push(m);
+    band.seconds += m.seconds;
+    day.entries.push(m);
+    day.seconds += m.seconds;
+    month.seconds += m.seconds;
+    if (m.episode !== undefined) day.episodes.add(m.episode);
+    if (day.works.has(m.work)) continue;
+    day.works.set(m.work, m);
+    month.works.add(m.work);
+    let cover = titles.get(m.work);
     if (!cover) {
-      cover = { first: m, at: i, visits: [] };
-      byWork.set(m.work, cover);
+      cover = { first: m, at: days.length - 1, visits: [] };
+      titles.set(m.work, cover);
       covers.push(cover);
     }
-    cover.visits.push(i);
-    days.add(m.day);
-    months.add(month);
-    return { works: covers.length, days: days.size };
-  });
-  // Each work gets a close-up on ordinary years. For very large collections,
-  // bring in small chronological groups without stretching playback to hours.
-  const stride = Math.max(1, Math.ceil(stops.length / 100));
-  const cues = stops.filter((_, i) => i % stride === 0 || i === stops.length - 1);
-  cues.push(date.length);
-  const first = date[0],
-    last = date[date.length - 1];
-  const span = last.at - first.at;
-  const position = (m: Moment) => (span ? (m.at - first.at) / span : 0.5);
-  const marks = new Set<number>();
-  for (const m of date) marks.add(Math.round(position(m) * 360) / 360);
-  const labels = [];
-  for (let i = 0; i < 5; i++) {
-    const d = new Date(first.at + (span * i) / 4);
-    if (i !== 0 && i !== 4 && (span < 4 * 86400000 || first.year !== last.year)) continue;
-    if (!span && i === 4) continue;
-    labels.push({
-      x: span ? i / 4 : 0.5,
-      label:
-        first.day === last.day
-          ? i
-            ? last.time
-            : first.time
-          : (first.year === last.year ? "" : d.getFullYear() + ".") +
-            String(d.getMonth() + 1).padStart(2, "0") +
-            "." +
-            String(d.getDate()).padStart(2, "0"),
-    });
+    cover.visits.push(days.length - 1);
   }
-  // A familiar work can come back to the front without getting a duplicate card.
+  // A tie links to its earliest example. An episode opened twice on one day only counts once.
+  const highlights: { label: string; entry: Moment }[] = [];
+  if (days.length > 1) {
+    for (const metric of ["works", "episodes"] as const) {
+      const peak = days.reduce((best, day) => (day[metric].size > best[metric].size ? day : best));
+      const count = peak[metric].size;
+      if (count <= 1) continue;
+      const episode = metric === "episodes";
+      highlights.push({
+        label: "单日最多 " + count + (episode ? " 集" : " 部"),
+        entry: episode ? peak.entries.find((m) => m.episode !== undefined)! : peak.first,
+      });
+    }
+  }
+  const seconds = days.reduce((total, day) => total + day.seconds, 0);
+  const calendar =
+    year === undefined ? null : Array.from({ length: 12 }, (_, i) => monthOf(year, i));
+  const activeMonths = [...months.values()].filter((m) => m.days.length);
+  const monthIndex = new Map(activeMonths.map((m, i) => [monthId(m.year, m.month), i]));
+  function monthFor(day: number) {
+    const { year: y, month } = days[day].first;
+    return monthIndex.get(monthId(y, month))!;
+  }
+  function onDay(day: number) {
+    return [...days[day].works.keys()].slice(0, 3).map((k) => titles.get(k)!);
+  }
+  // Earlier titles contract to the lower row. A returning title uses the same keyed card.
   function recent(frame: number) {
     const seen = new Set<string>();
-    for (let i = frame; i >= 0 && seen.size < sheetSize; i--) seen.add(date[i].work);
-    return [...seen].reverse().map((work) => byWork.get(work)!);
+    for (let i = frame; i >= 0 && seen.size < sheetSize; i--) {
+      for (const key of [...days[i].works.keys()].reverse()) {
+        seen.add(key);
+        if (seen.size === sheetSize) break;
+      }
+    }
+    return [...seen].reverse().map((key) => titles.get(key)!);
+  }
+  const first = days[0].first,
+    last = days[days.length - 1].first;
+  // Equal spacing gives every active day the same width, even for long series.
+  const position = (i: number) => (days.length > 1 ? i / (days.length - 1) : 0.5);
+  const ticks = new Set<number>();
+  for (let i = 0; i < days.length; i++) ticks.add(Math.round(position(i) * 366) / 366);
+  const labels = [];
+  const count = first.year === last.year ? 5 : 3;
+  for (let i = 0; i < Math.min(days.length, count); i++) {
+    const ix = Math.round(((days.length - 1) * i) / Math.max(1, Math.min(days.length, count) - 1));
+    const m = days[ix].first;
+    labels.push({ x: position(ix), label: first.year === last.year ? m.monthDay : m.date });
   }
   return {
-    covers,
-    recent,
+    days,
+    highlights,
+    seconds,
     calendar,
-    frames,
-    cues,
+    activeMonths,
+    monthFor,
+    byDate,
+    covers,
+    titles,
+    onDay,
+    recent,
     first,
     last,
-    span,
     position,
     labels,
-    marks: [...marks],
+    marks: [...ticks],
   };
 }
 export type Panorama = ReturnType<typeof panorama>;
 
-// Measured in CSS pixels. All phases use the same keyed elements and transform
-// origin, including the final pull back from the fan to the ordered contact sheet.
+// Shift each poster as a single plane, using the same key for the daily arrangement
+// and the contact sheet. The artwork itself is never stretched to make it move.
 export function composition(
   width: number,
   height: number,
   count: number,
   complete: boolean,
   edition: Edition,
+  textOnly: boolean,
 ) {
-  const fromRight = edition === "scroll";
-  const left = width * (complete ? 0.235 : 0.287);
-  const available = width - left - width * 0.032;
-  const center = left + available / 2;
-  const layout = (x: number, y: number, size: number, tilt = 0) => ({
-    transform: `translate3d(${(fromRight ? width - x : x) - 60}px,${y - 90}px,0) rotate(${fromRight ? -tilt : tilt}deg) scale(${size / 120})`,
+  const mirrored = edition === "scroll";
+  const start = width * (complete ? 0.248 : 0.295);
+  const space = width - start - width * 0.034;
+  const center = start + space / 2;
+  const pose = (x: number, y: number, size: number, tilt = 0, delay = 0) => ({
+    transform: `translate3d(${(mirrored ? width - x : x) - 60}px,${y - 90}px,0) rotate(${mirrored ? -tilt : tilt}deg) scale(${size / 120})`,
+    "--delay": Math.round(delay) + "ms",
   });
   if (complete) {
     let columns = 1,
       size = 0;
     for (let c = 1; c <= count; c++) {
-      const cell = Math.min(
-        available / c,
-        (height * 0.9) / Math.ceil(count / c) / 1.5,
-        height * 0.48,
-      );
+      const cell = Math.min(space / c, (height * 0.9) / Math.ceil(count / c) / 1.5, height * 0.48);
       if (cell > size) {
         size = cell;
         columns = c;
       }
     }
     const rows = Math.ceil(count / columns);
-    const w = Math.min(size * 0.93, size - 2);
+    const w = Math.max(0, Math.min(size * (edition === "paper" ? 0.88 : 0.93), size - 2));
     return Array.from({ length: count }, (_, i) => {
-      const row = Math.floor(i / columns);
-      const cols = Math.min(count - row * columns, columns);
-      return layout(
-        center + ((i % columns) - (cols - 1) / 2) * size,
-        height / 2 + (row - (rows - 1) / 2) * size * 1.5,
-        w,
-      );
+      const row = Math.floor(i / columns),
+        cols = Math.min(count - row * columns, columns);
+      const x = (i % columns) - (cols - 1) / 2,
+        y = row - (rows - 1) / 2;
+      const order = i / Math.max(1, count - 1);
+      const delay = {
+        night: order * 220,
+        scroll: order * 360,
+        premiere: (i % columns) * 12 + row * 10,
+        bloom: (Math.abs(x) / columns) * 350 + row * 26,
+        court: Math.hypot(x / columns, y / rows) * 490,
+        paper: 0,
+      }[edition];
+      return pose(center + x * size, height / 2 + y * size * 1.5, w, 0, delay);
     });
   }
   const front = Math.min(count, 5);
   const back = count - front;
-  const card = Math.min(height * (back ? 0.39 : 0.465), available / (1 + (front - 1) * 0.775));
-  const spacing = Math.min(card * 0.96, (available - card * 1.11) / Math.max(1, front - 1));
-  const rows = Math.max(1, Math.ceil(back / Math.max(10, Math.floor(available / 26))));
+  const rows = Math.max(1, Math.ceil(back / Math.max(10, Math.floor(space / 26))));
   const cols = Math.ceil(back / rows);
-  const small = Math.min(
-    (height * 0.137) / rows,
-    (available / Math.max(cols, 1)) * 0.94,
-    card * 0.48,
-  );
-  const lean = { night: 2.5, scroll: 0, premiere: -2, bloom: 4.3, court: 1.6, paper: 0 }[edition];
+  const small = Math.min((height * 0.137) / rows, (space / Math.max(1, cols)) * 0.94);
+  const main = height * (back ? 0.73 : 0.95);
+  const mid = height * (back ? 0.385 : 0.49);
+  const stagger = { night: 66, scroll: 92, premiere: 42, bloom: 82, court: 64, paper: 35 }[edition];
   return Array.from({ length: count }, (_, i) => {
     if (i < back) {
-      const pitch = Math.min(small * 1.12, available / cols);
+      const pitch = Math.min(small * 1.12, space / cols);
       const row = Math.floor(i / cols);
-      return layout(
+      return pose(
         center + ((i % cols) - (Math.min(cols, back - row * cols) - 1) / 2) * pitch,
         height * 0.855 + (row - (rows - 1) / 2) * small * 1.62,
         small,
       );
     }
-    const n = i - back - (front - 1) / 2;
-    const lift = edition === "paper" || edition === "scroll" ? 0 : Math.abs(n) * 0.027;
-    const tilt = edition === "premiere" ? -5 : n * lean;
-    return layout(
-      center + n * spacing,
-      height * ((back ? 0.38 : 0.48) + lift),
-      card * (i === count - 1 ? 1 : 0.9),
-      tilt,
-    );
+    const k = i - back,
+      n = k - (front - 1) / 2,
+      latest = i === count - 1;
+    const delay = k * stagger;
+    // Blank paper around one large subject, with the other impressions kept in the margin.
+    if (edition === "paper" && front > 1) {
+      const w = Math.min(main * 0.55, space * 0.39);
+      if (latest) return pose(center + space * 0.19, mid, w, 0, delay);
+      const across = front > 2 ? 2 : 1,
+        levels = Math.ceil((front - 1) / across);
+      const mini = Math.min(w * 0.62, (space * 0.42) / across, main * (levels === 2 ? 0.26 : 0.4));
+      return pose(
+        center - space * 0.24 + ((k % across) - (across - 1) / 2) * mini * 1.13,
+        mid + (Math.floor(k / across) - (levels - 1) / 2) * mini * 1.67,
+        mini,
+        0,
+        delay,
+      );
+    }
+    // A symmetrical centre and interlocking side pairs keep the reading plane upright.
+    if (edition === "court" && front > 2) {
+      const w = Math.min(main * 0.51, space * 0.31);
+      if (latest) return pose(center, mid, w, 0, 0);
+      const side = k % 2 === 0 ? -1 : 1;
+      const paired = k + 2 < front - 1 || k >= 2;
+      return pose(
+        center + side * w * 0.99,
+        mid + (paired ? (k < 2 ? -0.48 : 0.48) : 0) * w,
+        w * 0.59,
+        0,
+        stagger * (1 + Math.floor(k / 2)),
+      );
+    }
+    // A poster can overlap its neighbour. A film title must keep its last character.
+    const spacing = {
+      night: 0.84,
+      scroll: 1.04,
+      premiere: 0.76,
+      bloom: 0.77,
+      court: 1.06,
+      paper: 1.12,
+    }[edition];
+    const pitch = textOnly ? Math.max(spacing, 1.09) : spacing;
+    const w = Math.min(main * (front === 1 ? 0.54 : 0.485), space / (1.19 + (front - 1) * pitch));
+    const x = center + n * w * pitch;
+    switch (edition) {
+      case "scroll":
+        return pose(x, mid, w, 0, delay);
+      case "premiere":
+        return pose(x, mid - n * main * 0.049, w * (latest ? 1 : 0.91), -6, delay);
+      case "bloom":
+        return pose(
+          x,
+          mid + main * (0.042 * Math.abs(n) - 0.03),
+          w * (latest ? 1 : 0.91),
+          n * 6.2,
+          delay,
+        );
+      case "night":
+        return pose(
+          x,
+          mid + main * (0.017 * n * n - 0.026),
+          w * (latest ? 1 : 0.9),
+          n * 1.75,
+          delay,
+        );
+      default:
+        return pose(x, mid, w, 0, delay);
+    }
   });
 }
