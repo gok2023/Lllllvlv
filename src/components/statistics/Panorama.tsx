@@ -1,18 +1,31 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, LayoutGrid, RotateCcw } from "lucide-react";
-import { DayScale } from "./DayScale";
-import { composition, sheetSize, type Cover, type Panorama as Timeline } from "./composition";
 import {
-  daySummary,
-  duration,
-  episodeLabel,
-  pad,
-  scrollStamp,
-  type Edition,
-  type Moment,
-} from "./recap";
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  RotateCcw,
+  Route,
+  ArrowLeft,
+  Orbit,
+} from "lucide-react";
+import { DayScale } from "./DayScale";
+import { contactSheet, sheetSize, type Cover, type Panorama as Timeline } from "./composition";
+import { CoverFace } from "./CoverFace";
+import { GrowthStage } from "./GrowthStage";
+import type { BoardSize, GrowthPlan } from "./growth";
+import { daySummary, duration, pad, type Edition, type Moment } from "./recap";
 
 interface Props {
+  plan: GrowthPlan | null;
+  collection: boolean;
+  toggleCollection: () => void;
+  toggleDial: () => void;
+  selectMonth: (month: number) => void;
+  turnTo: (anchor: number) => void;
+  size: BoardSize;
+  resize: (size: BoardSize) => void;
+  instant: boolean;
   timeline: Timeline;
   openCalendar: (day: number) => void;
   pause: () => void;
@@ -24,53 +37,22 @@ interface Props {
   showPosters: boolean;
   page: number;
   turnPage: (n: number) => void;
-  seek: (n: number) => void;
+  seek: (n: number, immediate?: boolean) => void;
   inspect: (scene: Moment) => void;
   replay: () => void;
   refocus: (node: HTMLElement | null) => void;
 }
 
-export function CoverFace({
-  cover,
-  image,
-  visits,
-  entry,
-}: {
-  cover: Cover;
-  image: string | null | undefined;
-  visits: number;
-  entry: Moment;
-}) {
-  const [broken, setBroken] = useState<string>();
-  const m = entry;
-  return (
-    <span className="wall-face" data-tone={cover.at % 5}>
-      <span className="wall-type">
-        <small>{m.monthDay}</small>
-        <bdi dir="auto" data-length={Array.from(m.title).length > 15 ? "long" : "short"}>
-          {m.title}
-        </bdi>
-        <small>
-          {visits > 1
-            ? "看过 " + visits + " 天"
-            : m.type === "Movie"
-              ? "电影"
-              : m.type === "Episode"
-                ? "未关联剧集"
-                : "剧集"}
-        </small>
-      </span>
-      {image && image !== broken && (
-        <img src={image} alt="" draggable={false} onError={() => setBroken(image)} />
-      )}
-      {image && image !== broken && visits > 1 && (
-        <span className="wall-visits">看过 {visits} 天</span>
-      )}
-    </span>
-  );
-}
-
 export function Panorama({
+  plan,
+  collection,
+  toggleCollection,
+  toggleDial,
+  selectMonth,
+  turnTo,
+  size,
+  resize,
+  instant,
   timeline,
   frame,
   playing,
@@ -88,34 +70,41 @@ export function Panorama({
   pause,
 }: Props) {
   const board = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [focus, setFocus] = useState<string>();
+  const [previewDay, setPreviewDay] = useState<number | null>(null);
   const [focused, setFocused] = useState<string>();
   const [month, setMonth] = useState<number>();
   const [tabStop, setTabStop] = useState<string>();
   const { days, first, last, calendar } = timeline;
-  const complete = frame === days.length;
-  const index = Math.min(frame, days.length - 1);
-  const day = days[index];
-  const current = day.first;
-  const pages = Math.ceil(timeline.covers.length / sheetSize);
-  const preview = complete && covers.find((c) => c.first.work === focused);
-  const highlighted = complete && month !== undefined ? calendar?.[month] : undefined;
+  const hot =
+    focus && !playing
+      ? plan?.nodes.flatMap((n) => n.cards).find((c) => c.key === focus)
+      : undefined;
+  const dial = plan?.month;
+  const complete = frame === days.length || !!dial;
+  const index = plan?.selected ?? Math.min(frame, days.length - 1);
+  const pages = collection
+    ? Math.ceil(timeline.covers.length / sheetSize)
+    : (plan?.pages.length ?? 1);
+  const number = collection ? page : (plan?.page ?? 0);
+  function changePage(i: number) {
+    if (collection) turnPage(i);
+    else if (plan && plan.pages[i] !== undefined) turnTo(days[plan.pages[i]].first.day);
+  }
+  const preview = collection && covers.find((c) => c.first.work === focused);
+  const highlighted = collection && month !== undefined ? calendar?.[month] : undefined;
   const sameYear = first.year === last.year;
-  const lunar = edition === "scroll" && !complete ? scrollStamp(current) : null;
-  const pageStart = covers[0].first;
-  const pageLast = covers[covers.length - 1].first;
   useLayoutEffect(() => {
-    const observer = new ResizeObserver((entries) => {
-      const { width: w, height: h } = entries[0].contentRect;
-      setSize({ w, h });
+    const observer = new ResizeObserver(([entry]) => {
+      const { width: w, height: h } = entry.contentRect;
+      if (w && h) resize({ w, h });
     });
     observer.observe(board.current!);
     return () => observer.disconnect();
-  }, []);
-  const poses = composition(size.w, size.h, covers.length, complete, edition, !showPosters);
+  }, [resize]);
+  const poses = collection ? contactSheet(size.w, size.h, covers.length, edition) : [];
   const format = showPosters ? "海报" : "片名";
-  const tabCard =
-    covers.find((c) => c.first.work === tabStop) ?? covers[complete ? 0 : covers.length - 1];
+  const tabCard = covers.find((c) => c.first.work === tabStop) ?? covers[0];
   function navigate(e: KeyboardEvent<HTMLButtonElement>, i: number) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const dir = edition === "scroll" ? -1 : 1;
@@ -130,31 +119,44 @@ export function Panorama({
       [next]?.focus({ preventScroll: true });
   }
   return (
-    <section className="recap-panorama" data-complete={complete} aria-label="按天回顾">
+    <section
+      className="recap-panorama"
+      data-complete={collection || complete}
+      data-instant={instant && !collection}
+      aria-label="按天回顾"
+    >
       <div className="wall-board" ref={board}>
-        <div className="wall-copy" aria-live={playing ? "off" : "polite"}>
-          <span className="wall-overline">
-            {complete
-              ? (calendar ? "年度" : "") + format + "墙"
-              : current.year + "　/　" + current.weekday}
-          </span>
-          <strong className="wall-date" data-wide={complete && !sameYear}>
-            {complete ? (sameYear ? first.year : first.year + "–" + last.year) : current.monthDay}
-          </strong>
-          {complete ? (
-            <div className="wall-dates">
-              {first.monthDay}
-              {first.day !== last.day && " — " + last.monthDay}
-            </div>
-          ) : (
-            <div className="wall-dates">
-              {lunar && <span>{lunar.date} · </span>}
-              {day.works.size} {day.standalone ? "个条目" : "部作品"}
-            </div>
-          )}
-          <div className="wall-separator" />
-          {complete ? (
-            <>
+        {plan && (
+          <GrowthStage
+            plan={plan}
+            selectMonth={selectMonth}
+            openCalendar={openCalendar}
+            timeline={timeline}
+            playing={playing}
+            edition={edition}
+            posters={posters}
+            showPosters={showPosters}
+            previewDay={previewDay}
+            hot={hot}
+            setFocus={setFocus}
+            pause={pause}
+            instant={instant}
+            inspect={inspect}
+            refocus={refocus}
+          />
+        )}
+        {collection && (
+          <>
+            <div className="wall-copy" aria-live="polite">
+              <span className="wall-overline">{(calendar ? "年度" : "") + format + "墙"}</span>
+              <strong className="wall-date" data-wide={!sameYear}>
+                {sameYear ? first.year : first.year + "–" + last.year}
+              </strong>
+              <div className="wall-dates">
+                {first.monthDay}
+                {first.day !== last.day && " — " + last.monthDay}
+              </div>
+              <div className="wall-separator" />
               <div className="wall-total">
                 {timeline.covers.length}
                 <span>{timeline.hasStandalone ? " 个条目" : " 部作品"}</span>
@@ -195,7 +197,7 @@ export function Panorama({
                   <>
                     {pages > 1 && (
                       <strong>
-                        {pageStart.monthDay} — {pageLast.monthDay}
+                        {covers[0].first.monthDay} — {covers[covers.length - 1].first.monthDay}
                       </strong>
                     )}
                     {calendar
@@ -204,107 +206,64 @@ export function Panorama({
                   </>
                 )}
               </div>
-            </>
-          ) : (
-            <>
-              <div className="wall-names" key={current.day}>
-                {[...day.works.values()].slice(0, 2).map((m) => (
-                  <h2 className="wall-name" key={m.work} title={m.title}>
-                    <bdi dir="auto">{m.title}</bdi>
-                  </h2>
-                ))}
-                {day.works.size > 2 && (
-                  <span>
-                    还有 {day.works.size - 2} {day.standalone ? "个条目" : "部"}
-                  </span>
-                )}
-              </div>
-              <div className="wall-small" title={daySummary(day)}>
-                {day.episodes.size > 0 && (
-                  <span className="wall-episodes" key={current.day}>
-                    {episodeLabel(day.entries, day.episodes.size)}
-                  </span>
-                )}
-                播放 {duration(day.seconds)}
-              </div>
-              <button
-                className="wall-detail"
-                ref={refocus}
-                data-return="day"
-                onClick={() => inspect(current)}
-              >
-                查看这一天
-                <ArrowRight size={14} />
-              </button>
-            </>
-          )}
-        </div>
-        {size.w > 0 &&
-          size.h > 0 &&
-          covers.map((cover, i) => {
-            const upcoming = complete ? -1 : cover.visits.findIndex((v) => v > index);
-            const visits = upcoming < 0 ? cover.visits.length : upcoming;
-            const when = complete ? cover.at : cover.visits[visits - 1];
-            const m = days[when].works.get(cover.first.work)!;
-            const caption = complete
-              ? `${m.title} · 看过 ${visits} 天 · 回到 ${m.date}`
-              : `${m.title} · 查看 ${m.date} 的记录`;
-            return (
-              <button
-                key={m.work}
-                type="button"
-                className="wall-cover"
-                ref={refocus}
-                data-return={"cover-" + m.work}
-                tabIndex={tabCard === cover ? 0 : -1}
-                onKeyDown={(e) => navigate(e, i)}
-                data-current={!complete && day.works.has(m.work)}
-                data-dimmed={!!highlighted && !highlighted.works.has(m.work)}
-                data-small={!complete && i < covers.length - 5}
-                style={poses[i]}
-                title={caption}
-                aria-label={caption}
-                onMouseEnter={() => {
-                  if (!playing) setFocused(m.work);
-                }}
-                onMouseLeave={() => setFocused(undefined)}
-                onPointerMove={(e) => {
-                  if (playing && e.pointerType === "mouse" && (e.movementX || e.movementY)) pause();
-                }}
-                onFocus={() => {
-                  setTabStop(m.work);
-                  setFocused(m.work);
-                }}
-                onBlur={() => setFocused(undefined)}
-                onClick={() => inspect(m)}
-              >
-                <CoverFace
-                  cover={cover}
-                  entry={m}
-                  image={showPosters ? posters.get(m.work) : null}
-                  visits={complete ? visits : 0}
-                />
-              </button>
-            );
-          })}
+            </div>
+            {size.w > 0 &&
+              size.h > 0 &&
+              covers.map((cover, i) => {
+                const m = cover.first;
+                const visits = cover.visits.length;
+                const caption = `${m.title} · 看过 ${visits} 天 · 回到 ${m.date}`;
+                return (
+                  <button
+                    key={m.work}
+                    type="button"
+                    className="wall-cover"
+                    ref={refocus}
+                    data-return={"cover-" + m.work}
+                    tabIndex={tabCard === cover ? 0 : -1}
+                    onKeyDown={(e) => navigate(e, i)}
+                    data-dimmed={!!highlighted && !highlighted.works.has(m.work)}
+                    style={poses[i]}
+                    title={caption}
+                    aria-label={caption}
+                    onMouseEnter={() => setFocused(m.work)}
+                    onMouseLeave={() => setFocused(undefined)}
+                    onFocus={() => {
+                      setTabStop(m.work);
+                      setFocused(m.work);
+                    }}
+                    onBlur={() => setFocused(undefined)}
+                    onClick={() => inspect(m)}
+                  >
+                    <CoverFace
+                      cover={cover}
+                      entry={m}
+                      image={showPosters ? posters.get(m.work) : null}
+                      visits={visits}
+                    />
+                  </button>
+                );
+              })}
+          </>
+        )}
       </div>
       <div className="wall-track">
-        {complete && pages > 1 ? (
+        {pages > 1 ? (
           <div className="wall-pages">
             <button
-              aria-label={"上一页" + format}
-              disabled={!page}
-              onClick={() => turnPage(page - 1)}
+              aria-label={"上一页" + (collection ? format : "观影日")}
+              disabled={!number}
+              onClick={() => changePage(number - 1)}
             >
               <ChevronLeft size={17} />
             </button>
             <span>
-              {page + 1} / {pages}
+              {number + 1} / {pages}
             </span>
             <button
-              aria-label={"下一页" + format}
-              disabled={page === pages - 1}
-              onClick={() => turnPage(page + 1)}
+              aria-label={"下一页" + (collection ? format : "观影日")}
+              disabled={number === pages - 1}
+              onClick={() => changePage(number + 1)}
             >
               <ChevronRight size={17} />
             </button>
@@ -312,14 +271,22 @@ export function Panorama({
         ) : (
           <span
             className="wall-counter"
-            title={complete ? "这些开播记录在所选范围内的播放时长" : undefined}
+            title={
+              dial
+                ? "选择年轮上的月份查看记录"
+                : complete || collection
+                  ? "这些开播记录在所选范围内的播放时长"
+                  : "第几个观影日"
+            }
           >
-            {complete
-              ? duration(timeline.seconds)
-              : pad(index + 1) + " / " + pad(days.length) + " 天"}
+            {dial
+              ? "观影年轮"
+              : collection || complete
+                ? duration(timeline.seconds)
+                : pad(index + 1) + " / " + pad(days.length) + " 天"}
           </span>
         )}
-        {complete && calendar ? (
+        {collection && calendar ? (
           <div className="wall-months" role="group" aria-label="打开月历，短线代表当月的观影天数">
             {calendar.map((bucket, i) => {
               const label = bucket.days.length
@@ -373,16 +340,51 @@ export function Panorama({
           <DayScale
             timeline={timeline}
             index={index}
-            seek={seek}
+            seek={(i) => seek(i, true)}
+            overview={complete || collection}
+            range={plan?.overview ? [plan.start, plan.last] : undefined}
+            onPreview={setPreviewDay}
+            trace={hot?.entry}
             inspect={inspect}
             pause={pause}
             refocus={refocus}
           />
         )}
-        <button className="wall-finish" onClick={() => (complete ? replay() : seek(days.length))}>
-          {complete ? <RotateCcw size={15} /> : <LayoutGrid size={15} />}
-          {complete ? "重新回顾" : "看" + format + "墙"}
-        </button>
+        <div className="wall-actions">
+          {dial ? (
+            <button className="wall-finish" onClick={toggleDial}>
+              <ArrowLeft size={15} /> 返回轨迹
+            </button>
+          ) : (
+            !collection && (
+              <button
+                className="wall-finish"
+                onClick={() => (complete ? replay() : seek(days.length))}
+              >
+                {complete ? <RotateCcw size={15} /> : <Route size={16} />}
+                {complete ? "重新回顾" : calendar ? "全年轨迹" : "完整轨迹"}
+              </button>
+            )
+          )}
+          {calendar && !collection && !dial && (
+            <button
+              className="wall-ring"
+              title="看整年每一天的播放时长，按月展开海报或片名"
+              onClick={toggleDial}
+            >
+              <Orbit size={16} />
+              观影年轮
+            </button>
+          )}
+          <button
+            className="wall-collection"
+            title={collection ? "返回上次回顾的位置" : "每部作品只出现一次"}
+            onClick={toggleCollection}
+          >
+            {collection ? <ArrowLeft size={15} /> : <LayoutGrid size={15} />}
+            {collection ? "返回回顾" : format + "墙"}
+          </button>
+        </div>
       </div>
     </section>
   );

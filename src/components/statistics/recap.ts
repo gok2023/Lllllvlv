@@ -1,12 +1,12 @@
 import type { WatchScene } from "../../shared/watch-recap";
 
 export const editions = [
-  { id: "night", name: "夜航", cue: "沿希德的月光海岸，海报随潮线依次浮现" },
-  { id: "scroll", name: "长卷", cue: "米友仁《云山图》，从右向左展卷" },
-  { id: "premiere", name: "首映", cue: "洛特雷克的剧场海报，沿斜线逐张套印" },
-  { id: "bloom", name: "花信", cue: "梵高的鸢尾花，海报从花茎处向两侧舒展" },
-  { id: "court", name: "星庭", cue: "尼沙普尔的星形瓷砖，从中心向外镶嵌" },
-  { id: "paper", name: "留白", cue: "圆山应举的白鹭，一张主图，几枚小印" },
+  { id: "night", name: "夜航", cue: "海报沿潮线升起，月牙记下每个观影日" },
+  { id: "scroll", name: "长卷", cue: "从右向左展卷，在米友仁的云山间以朱印记日" },
+  { id: "premiere", name: "首映", cue: "洛特雷克的剧场海报，沿舞步的斜线套印" },
+  { id: "bloom", name: "花信", cue: "枝叶从日期分出，海报在鸢尾花间舒展" },
+  { id: "court", name: "星庭", cue: "沿星砖连起日期，海报从中心向外镶嵌" },
+  { id: "paper", name: "留白", cue: "白鹭身边一笔细墨，留出安静的间隔" },
 ] as const;
 export type Edition = (typeof editions)[number]["id"];
 export type Axis = "panorama" | "calendar" | "day" | "clock" | "echo";

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Play } from "lucide-react";
-import { CoverFace } from "./Panorama";
+import { CoverFace } from "./CoverFace";
 import type { Cover, Panorama as Timeline, ViewingDay } from "./composition";
 import {
   dayLabel,

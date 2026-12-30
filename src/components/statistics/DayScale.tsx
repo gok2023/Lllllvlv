@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from "react";
+import { useEffect, useEffectEvent, useMemo, useState, type PointerEvent } from "react";
 import type { Panorama as Timeline } from "./composition";
 import { daySummary, type Moment } from "./recap";
 import "./day-scale.css";
@@ -10,46 +10,149 @@ interface Props {
   pause: () => void;
   inspect: (record: Moment) => void;
   refocus: (node: HTMLElement | null) => void;
+  overview?: boolean;
+  trace?: Moment;
+  /** Inclusive indices of the days shown on the current overview page. */
+  range?: readonly [number, number];
+  onPreview?: (day: number | null) => void;
 }
 
-// A preview is intentionally local. Passing over a date must not select it or load any art.
-export function DayScale({ timeline, index, seek, pause, inspect, refocus }: Props) {
+// Bound the artwork, never the dates available for selection. Preserve a long day's peak
+// when more than one date shares a column. Isolated days have distinct, narrow summits.
+function ridge({ days, peak, position }: Timeline) {
+  const count = Math.min(days.length, 768);
+  const heights = new Float64Array(count);
+  days.forEach((day, i) => {
+    const col = Math.round(position(i) * (count - 1));
+    heights[col] = Math.max(heights[col], day.seconds);
+  });
+  let bars = "",
+    area = "M0 24";
+  for (let i = 0; i < count; i++) {
+    const x = count === 1 ? 500 : Math.round((10000 * i) / (count - 1)) / 10;
+    const y = 24 - Math.max(2, Math.round(21 * Math.sqrt(heights[i] / peak)));
+    bars += `M${x} 24V${y}`;
+    if (count < 18) area += `L${Math.max(0, x - 27)} 24L${x} ${y}L${Math.min(1000, x + 27)} 24`;
+    else area += `L${x} ${y}`;
+  }
+  return (
+    <g>
+      <path d={area + "L1000 24Z"} fill="currentColor" opacity="0.3" />
+      <path
+        d={bars}
+        stroke="currentColor"
+        vectorEffect="non-scaling-stroke"
+        style={{ strokeWidth: `clamp(1px, ${53 / count}cqw, 4px)` }}
+      />
+      <path d="M0 24H1000" stroke="currentColor" strokeWidth="1.5" />
+    </g>
+  );
+}
+
+export function DayScale({
+  timeline,
+  index,
+  seek,
+  pause,
+  inspect,
+  refocus,
+  overview = false,
+  range,
+  onPreview,
+  trace,
+}: Props) {
   const { days, position } = timeline;
   const day = days[index];
+  const visits = trace ? timeline.titles.get(trace.work)?.visits : undefined;
+  const marks = useMemo(() => {
+    if (!visits) return "";
+    const columns = new Set(visits.map((i) => Math.round(position(i) * 1000)));
+    return [...columns].map((x) => "M" + x + " 24v-22").join("");
+  }, [visits, position]);
+  const waveform = useMemo(() => ridge(timeline), [timeline]);
   const [hover, setHover] = useState<number | null>(null);
   const [keyboard, setKeyboard] = useState(false);
   const target = hover === null ? (keyboard ? index : undefined) : timeline.byDate.get(hover);
   const peek = target === undefined ? null : days[target];
-  const x = position(target ?? index);
-  const pct = x * 100 + "%";
-  const progress = position(index);
+  const previewDay = peek?.first.day ?? null;
+  const pct = position(target ?? index) * 100 + "%";
+  const progress = overview || days.length === 1 ? 1 : position(index);
+  const page = overview && range && (range[0] > 0 || range[1] < days.length - 1) ? range : null;
+
+  // A preview supplies only the civil date. It never selects an item or requests an image.
+  const report = useEffectEvent((date: number | null) => onPreview?.(date));
+  useEffect(() => {
+    report(previewDay);
+  }, [previewDay]);
+  useEffect(() => {
+    function clear() {
+      setHover(null);
+      setKeyboard(false);
+    }
+    window.addEventListener("blur", clear);
+    return () => {
+      window.removeEventListener("blur", clear);
+      report(null);
+    };
+  }, []);
+
   function point(e: PointerEvent<HTMLInputElement>) {
-    if (days.length < 2) return;
+    if (!e.isPrimary || (e.type === "pointerdown" && e.button !== 0)) return;
     const { left, width } = e.currentTarget.getBoundingClientRect();
     if (!width) return;
     const fraction = Math.min(1, Math.max(0, (e.clientX - left) / width));
-    const next = days[Math.round(fraction * (days.length - 1))];
+    const next = Math.round(fraction * (days.length - 1));
     setKeyboard(false);
-    setHover(next.first.day);
+    setHover(days[next].first.day);
     pause();
+    // Native range inputs do not emit a change on their current value, including the last day
+    // beneath an overview. Keep native dragging for all other positions.
+    if (e.type === "pointerdown" && next === index) seek(index);
   }
   return (
     <div className="wall-scale">
-      <div className="wall-line" aria-hidden="true">
-        <span className="wall-fill" style={{ width: progress * 100 + "%" }} />
-        {timeline.marks.map((x) => (
-          <i key={x} style={{ left: x * 100 + "%" }} data-passed={x <= progress} />
-        ))}
-        <span className="wall-needle" style={{ left: progress * 100 + "%" }} />
-        {timeline.labels.map((l) => (
+      <div className="day-profile" aria-hidden="true">
+        {page && (
           <span
-            className="wall-label"
-            key={l.x}
-            style={{ left: l.x * 100 + "%", transform: `translateX(${-100 * l.x}%)` }}
+            className="day-window"
+            style={{
+              left: Math.max(0, position(page[0] - 0.5)) * 100 + "%",
+              right: Math.max(0, 1 - position(page[1] + 0.5)) * 100 + "%",
+            }}
+          />
+        )}
+        <svg viewBox="0 0 1000 25" preserveAspectRatio="none">
+          <g opacity="0.25">{waveform}</g>
+          <g
+            className="day-progress"
+            style={{ clipPath: `inset(-3px calc(${100 - progress * 100}% - 2px) -3px -3px)` }}
           >
-            {l.label}
-          </span>
-        ))}
+            {waveform}
+          </g>
+          {marks && <path className="day-hits" d={marks} vectorEffect="non-scaling-stroke" />}
+        </svg>
+        {!overview && <span className="day-needle" style={{ left: position(index) * 100 + "%" }} />}
+        {peek && <span className="day-peek-mark" style={{ left: pct }} />}
+        {trace && visits ? (
+          <div className="day-trace">
+            <bdi dir="auto">{trace.title}</bdi>
+            <span>
+              {trace.date}　{trace.time}
+            </span>
+            <span>共看过 {visits.length} 天</span>
+          </div>
+        ) : (
+          <div className="day-labels">
+            {timeline.labels.map((l) => (
+              <span
+                key={l.x}
+                style={{ left: l.x * 100 + "%", transform: `translateX(${-100 * l.x}%)` }}
+              >
+                {l.label}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {peek && (
@@ -77,15 +180,13 @@ export function DayScale({ timeline, index, seek, pause, inspect, refocus }: Pro
           <div>{daySummary(peek)}</div>
         </div>
       )}
-      {peek && <span className="day-peek-mark" style={{ left: pct }} aria-hidden="true" />}
       <input
         type="range"
         min={0}
-        max={Math.max(1, days.length - 1)}
-        step={days.length === 1 ? 0.5 : 1}
-        disabled={days.length === 1}
-        value={days.length === 1 ? 0.5 : index}
-        aria-label="选择观影日，左右键切换，按住 Shift 换月，回车查看当天"
+        max={days.length - 1}
+        step={1}
+        value={index}
+        aria-label="按观影日选择，高度表示当日播放时长。左右键换日，按住 Shift 换月，回车查看当天"
         aria-valuetext={day.first.date + " " + daySummary(day)}
         data-return="day-scale"
         ref={refocus}

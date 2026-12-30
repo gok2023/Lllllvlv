@@ -1,3 +1,7 @@
+.browser-shell .watch-recap {
+  /* Native controls occupy the top 40px even when the dialog enters the top layer. */
+  --recap-inset: 40px;
+}
 .watch-recap {
   --stock: #0b2229;
   --ink: #f4efde;
@@ -16,10 +20,10 @@
   --duration: 520ms;
   color-scheme: dark;
   position: fixed;
-  inset: 0;
+  inset: var(--recap-inset, 0px) 0 0;
   margin: auto;
-  width: min(96vw, 1500px);
-  height: min(94vh, 980px);
+  width: min(97.5vw, 2048px);
+  height: min(calc(100dvh - var(--recap-inset, 0px) - clamp(12px, 2.6vh, 34px)), 1360px);
   max-width: none;
   max-height: none;
   padding: 0;
@@ -35,6 +39,12 @@
   user-select: none;
   -webkit-app-region: no-drag;
   font-variant-numeric: tabular-nums;
+}
+.watch-recap[data-filled="true"] {
+  width: 100vw;
+  height: calc(100dvh - var(--recap-inset, 0px));
+  border-radius: 0;
+  border: none;
 }
 .watch-recap[open] {
   display: grid;
@@ -87,7 +97,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: clamp(12px, 2.2vh, 26px) clamp(18px, 2.8vw, 42px);
+  padding: clamp(7px, 1.12vh, 15px) clamp(16px, 2.25vw, 40px);
   gap: 12px;
 }
 .recap-head {
@@ -127,7 +137,7 @@
 }
 .recap-tools {
   justify-content: end;
-  gap: clamp(10px, 1.65vw, 24px);
+  gap: clamp(6px, 0.8vw, 14px);
 }
 .recap-group {
   border-radius: 8px;
@@ -145,7 +155,7 @@
   color: var(--stock);
 }
 .recap-transport button,
-.watch-recap .recap-close {
+.watch-recap :is(.recap-close, .recap-expand) {
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -714,11 +724,11 @@
 @media (max-width: 1030px), (max-height: 690px) {
   .watch-recap {
     width: 98vw;
-    height: 97vh;
+    height: calc(100dvh - var(--recap-inset, 0px) - 10px);
   }
   .recap-head,
   .recap-foot {
-    padding: 10px 16px;
+    padding: 6px 12px;
     gap: 9px;
   }
   .recap-group button {
@@ -732,7 +742,7 @@
     width: 18px;
   }
   .recap-transport button,
-  .watch-recap .recap-close {
+  .watch-recap :is(.recap-close, .recap-expand) {
     width: 32px;
     height: 32px;
   }
@@ -745,6 +755,17 @@
   }
   .recap-identity span {
     max-width: 23vw;
+  }
+}
+@media (max-width: 970px) {
+  .recap-head > .recap-group button svg {
+    display: none;
+  }
+  .recap-tools {
+    flex: none;
+  }
+  .recap-identity {
+    flex: 1 1 0;
   }
 }
 @media (max-width: 900px) {

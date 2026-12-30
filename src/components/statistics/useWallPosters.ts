@@ -49,6 +49,7 @@ export function useWallPosters(
   }, [scope, watchItem]);
 
   const current = useRef(wanted);
+  const started = useRef<typeof wanted | null>(null);
   useEffect(() => {
     current.current = wanted;
     if (!scope) return;
@@ -63,7 +64,11 @@ export function useWallPosters(
     // Transient failures suppress retries only for this uninterrupted appearance.
     for (const [id, season] of skipped) if (!needed(id, season)) skipped.delete(id);
     if (!wanted.size || wanted.size === posters.size + skipped.size) return;
+    // Debounce navigation once. A wall of 96 jackets should not pay that delay
+    // again every time one of its three request slots becomes available.
+    const delay = started.current === wanted ? 16 : 80;
     const timer = window.setTimeout(() => {
+      started.current = wanted;
       // Load today's foreground first while playing, then follow reading order on the wall.
       for (let i = 0; i < visible.length && jobs.size < 3; i++) {
         const { work: itemId, seasonNumber } =
@@ -107,7 +112,7 @@ export function useWallPosters(
           requestId,
         }).then(received, () => received({ status: "offline" }));
       }
-    }, 80);
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [scope, visible, wanted, watchItem, posters, newestFirst]);
   return posters;

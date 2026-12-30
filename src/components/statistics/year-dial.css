@@ -1,0 +1,245 @@
+.year-dial {
+  --yd-ray: #8adad0;
+  --yd-pick: #f6d088;
+  --yd-hit: #fff1cb;
+  --yd-sky: color-mix(in srgb, var(--stock) 80%, transparent);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  color: var(--ink);
+}
+.year-dial[data-edition="scroll"] {
+  --yd-ray: #34675c;
+  --yd-pick: #a43722;
+  --yd-hit: #752f22;
+}
+.year-dial[data-edition="premiere"] {
+  --yd-ray: #ff7851;
+  --yd-pick: #ffcf79;
+  --yd-hit: #fff6cd;
+}
+.year-dial[data-edition="bloom"] {
+  --yd-ray: #416f53;
+  --yd-pick: #6a4481;
+  --yd-hit: #442368;
+}
+.year-dial[data-edition="court"] {
+  --yd-ray: #6cd8c1;
+  --yd-pick: #f5cb88;
+  --yd-hit: #fff5ce;
+}
+.year-dial[data-edition="paper"] {
+  --yd-ray: #6b7169;
+  --yd-pick: #191c18;
+  --yd-hit: #1a1714;
+}
+.yd-face {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  container-type: inline-size;
+  background: radial-gradient(
+    circle closest-side,
+    var(--yd-sky) 68%,
+    color-mix(in srgb, var(--stock) 58%, transparent) 88%,
+    transparent 100%
+  );
+}
+.yd-face svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  pointer-events: none;
+}
+.yd-edge,
+.yd-center {
+  stroke: color-mix(in srgb, var(--yd-pick) 65%, transparent);
+  stroke-width: 1.5;
+}
+.yd-center {
+  fill: var(--stock);
+  stroke: var(--hairline);
+}
+.yd-emblem {
+  fill: var(--yd-pick);
+}
+.yd-guide,
+.yd-spoke,
+.yd-ticks,
+.yd-motif {
+  stroke: currentColor;
+  stroke-width: 1.2;
+  opacity: 0.18;
+}
+.yd-motif {
+  stroke: var(--yd-ray);
+  stroke-width: 1.5;
+  opacity: 0.28;
+}
+.yd-spoke {
+  opacity: 0.14;
+}
+.yd-ticks {
+  opacity: 0.46;
+}
+.yd-month {
+  color: var(--yd-ray);
+}
+.yd-rim {
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.yd-month[data-empty="true"] {
+  color: var(--ink);
+  opacity: 0.32;
+}
+.yd-month[data-active="true"] {
+  color: var(--yd-pick);
+}
+.yd-month[data-active="true"] .yd-rim {
+  stroke-width: 8;
+}
+.yd-beams {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 0.63;
+}
+.year-dial:is([data-edition="night"], [data-edition="paper"]) .yd-beams {
+  fill: none;
+  stroke-width: 1.8;
+}
+.yd-tips {
+  stroke: currentColor;
+  stroke-width: 4.4;
+  stroke-linecap: round;
+}
+.year-dial[data-edition="paper"] .yd-tips {
+  stroke-width: 2.5;
+}
+.year-dial[data-tracing="true"] .yd-strokes {
+  opacity: 0.21;
+}
+.yd-hits {
+  color: var(--yd-hit);
+}
+.yd-hits .yd-tips {
+  stroke-width: 6.5;
+}
+.yd-pointer {
+  stroke: var(--yd-hit);
+  stroke-width: 3.5;
+  fill: var(--yd-hit);
+}
+.yd-pointer circle {
+  fill: var(--stock);
+  stroke-width: 4;
+}
+.yd-summary {
+  position: absolute;
+  top: 41.8%;
+  inset-inline: 33%;
+  display: grid;
+  justify-items: center;
+  gap: 0.55cqw;
+  white-space: nowrap;
+  pointer-events: none;
+  font: 500 clamp(11px, 3.35cqw, 25px)/1.32 var(--reading);
+}
+.yd-summary strong {
+  font: 400 10cqw/1.03 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -0.055em;
+  padding-inline-end: 0.055em;
+}
+.yd-summary small {
+  color: var(--soft-ink);
+  font-size: clamp(10px, 2.7cqw, 19px);
+}
+.year-dial[data-tracing="true"] .yd-summary small {
+  color: var(--yd-pick);
+}
+.year-dial[data-edition="bloom"] .yd-summary strong {
+  font-style: italic;
+  color: var(--yd-pick);
+}
+.year-dial[data-edition="premiere"] .yd-summary strong {
+  font-weight: 900;
+  transform: skew(-6deg);
+}
+.watch-recap button.yd-sector {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--yd-ray);
+  border-radius: 0;
+  font-size: clamp(11px, 3.1cqw, 22px);
+  cursor: pointer;
+}
+.watch-recap .yd-sector:disabled {
+  opacity: 1;
+  color: color-mix(in srgb, var(--ink) 59%, var(--stock));
+  cursor: default;
+}
+.yd-sector span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 2.7em;
+  letter-spacing: 0.03em;
+  padding: 0.2em 0.25em;
+  border-radius: 1.2em;
+}
+.yd-sector[aria-pressed="true"] span {
+  color: var(--stock);
+  background: var(--yd-pick);
+  font-weight: 700;
+}
+.year-dial[data-edition="scroll"] .yd-sector span {
+  font-family: var(--display);
+  border-radius: 1px;
+}
+.year-dial:is([data-edition="court"], [data-edition="premiere"]) .yd-sector span {
+  border-radius: 0;
+}
+.watch-recap .yd-face .yd-sector:focus-visible {
+  outline: none;
+}
+.yd-sector:focus-visible span {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.yd-sector:hover:not(:disabled, [aria-pressed="true"]) span {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yd-strokes {
+    transform-box: view-box;
+    transform-origin: center;
+    animation: yd-rise 520ms var(--glide, ease-out) backwards;
+  }
+  .yd-month,
+  .yd-rim,
+  .yd-strokes,
+  .yd-sector span {
+    transition:
+      color 160ms,
+      background-color 160ms,
+      stroke-width 160ms,
+      opacity 140ms;
+  }
+}
+@keyframes yd-rise {
+  from {
+    transform: scale(0.91);
+    opacity: 0;
+  }
+}

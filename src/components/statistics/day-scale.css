@@ -1,9 +1,128 @@
-/* Use the entire custom ruler for both pointer previews and the native range value. */
+.wall-scale {
+  position: relative;
+  min-width: 0;
+  height: 48px;
+  container: day-strip / inline-size;
+  z-index: 2;
+}
+.day-profile {
+  position: absolute;
+  inset: 1px 0 auto;
+  height: 25px;
+  pointer-events: none;
+  color: var(--ink);
+}
+.day-profile svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.day-progress {
+  color: var(--accent-ink);
+  transform-box: view-box;
+}
+.day-window {
+  position: absolute;
+  inset-block: -1px -2px;
+  min-width: 3px;
+  background: color-mix(in srgb, var(--accent-ink) 13%, transparent);
+  border-inline: 1px solid color-mix(in srgb, var(--accent-ink) 60%, transparent);
+}
+.day-needle,
+.day-peek-mark {
+  position: absolute;
+  top: -1px;
+  bottom: 1px;
+  transform: translateX(-50%);
+}
+.day-needle {
+  width: 2px;
+  background: var(--accent-ink);
+}
+.day-needle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translate(-50%, 50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+  box-shadow:
+    0 0 0 2px var(--stock),
+    0 0 0 3px var(--accent-ink);
+}
+.day-peek-mark {
+  top: -4px;
+  bottom: 6px;
+  border-left: 1px dashed var(--ink);
+}
+.day-hits {
+  stroke: var(--accent-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.day-profile:has(.day-hits) :is(.day-progress, .day-needle) {
+  opacity: 0.32;
+}
+.day-trace {
+  position: absolute;
+  inset: 29px 0 auto;
+  display: flex;
+  gap: 1em;
+  justify-content: center;
+  color: var(--soft-ink);
+  font: 500 clamp(11px, 1.7cqw, 15px)/1.22 var(--reading);
+  white-space: nowrap;
+}
+.day-trace bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.day-labels {
+  position: absolute;
+  inset: 32px 0 auto;
+  color: var(--soft-ink);
+  font: 500 clamp(11px, 1.6cqw, 14px)/1.1 var(--reading);
+  font-variant-numeric: tabular-nums;
+}
+.day-labels span {
+  position: absolute;
+  white-space: nowrap;
+}
+@container day-strip (max-width: 340px) {
+  .day-labels span:not(:first-child, :last-child) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wall-scale:not(:has(input:active, input:focus-visible)) .day-progress {
+    transition: clip-path 0.34s ease-out;
+  }
+  .wall-scale:not(:has(input:active, input:focus-visible)) .day-needle {
+    transition: left 0.34s ease-out;
+  }
+}
+
+/* Keep native pointer and keyboard selection aligned with the full width of the drawing. */
 .wall-scale input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   appearance: none;
   background: transparent;
   border: 0;
+  margin: 0;
   padding: 0;
+  opacity: 0;
+  cursor: ew-resize;
   touch-action: pan-y;
 }
 .wall-scale input::-webkit-slider-thumb {
@@ -11,16 +130,14 @@
   width: 0;
   height: 48px;
 }
-.wall-scale input:disabled {
-  cursor: default;
+.wall-scale:has(input:focus-visible) {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
 }
-.day-peek,
-.day-peek-mark {
+.day-peek {
   position: absolute;
   pointer-events: none;
   z-index: 4;
-}
-.day-peek {
   bottom: calc(100% + 9px);
   width: max-content;
   min-width: min(13rem, 100%);
@@ -31,7 +148,7 @@
   box-shadow: 0 5px 18px #0002;
   padding: 10px 14px;
   border-radius: 6px;
-  font: 400 clamp(11px, 1cqw, 15px)/1.55 var(--reading);
+  font: 400 clamp(11px, 1.6cqw, 15px)/1.55 var(--reading);
 }
 .day-peek strong {
   color: var(--accent-ink);
@@ -40,7 +157,7 @@
 }
 .peek-titles {
   color: var(--ink);
-  font: 500 clamp(15px, 1.45cqw, 22px)/1.45 var(--display);
+  font: 500 clamp(15px, 2.2cqw, 22px)/1.45 var(--display);
   margin: 3px 0;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -48,9 +165,4 @@
 }
 .peek-titles bdi + bdi::before {
   content: "、";
-}
-.day-peek-mark {
-  height: 22px;
-  top: -2px;
-  border-left: 1px solid var(--accent-ink);
 }

@@ -1,0 +1,203 @@
+.growth-art {
+  position: absolute;
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  --growth-bank: #458887;
+  --growth-line: #f1dfb5;
+  --growth-echo: #9ad6ce;
+  --growth-mark: #ffe0a3;
+  --growth-core: 0.46;
+  --growth-wash: 0.4;
+  --growth-rim: 1.4px;
+  --growth-pose: rotate(-7deg) scale(0.72, 0.08);
+}
+.growth-art[data-edition="scroll"] {
+  --growth-bank: #586958;
+  --growth-line: #223d37;
+  --growth-echo: #4b6053;
+  --growth-mark: #a83825;
+  --growth-core: 0.8;
+  --growth-wash: 0.42;
+  --growth-rim: 2px;
+  --growth-pose: scale(0.08, 0.71);
+}
+.growth-art[data-edition="premiere"] {
+  --growth-bank: #f2492d;
+  --growth-line: #ffce79;
+  --growth-echo: #ffeabe;
+  --growth-mark: #ffbf4d;
+  --growth-core: 0.56;
+  --growth-wash: 0.69;
+  --growth-rim: 2.4px;
+  --growth-pose: skewX(-28deg) scale(0.47, 1);
+  stroke-linecap: butt;
+  stroke-linejoin: bevel;
+}
+.growth-art[data-edition="bloom"] {
+  --growth-bank: #5e8066;
+  --growth-line: #244e42;
+  --growth-echo: #c7ca8f;
+  --growth-mark: #73518b;
+  --growth-core: 0.61;
+  --growth-wash: 0.78;
+  --growth-pose: scale(0.06, 0.15);
+}
+.growth-art[data-edition="court"] {
+  --growth-bank: #28958f;
+  --growth-line: #f4d297;
+  --growth-echo: #77cdb9;
+  --growth-mark: #ffda90;
+  --growth-core: 0.49;
+  --growth-wash: 0.52;
+  --growth-pose: scale(0.24);
+  stroke-linejoin: miter;
+}
+.growth-art[data-edition="paper"] {
+  --growth-bank: #b9bab1;
+  --growth-line: #252824;
+  --growth-echo: #6f776b;
+  --growth-mark: #121612;
+  --growth-core: 0.45;
+  --growth-wash: 0.89;
+  --growth-rim: 0.9px;
+  --growth-pose: none;
+}
+.growth-art .growth-orbit {
+  stroke: var(--growth-line);
+  stroke-opacity: 0.68;
+  stroke-width: 1px;
+}
+.growth-art .growth-pilot {
+  fill: var(--growth-mark);
+}
+.growth-art .growth-traces {
+  fill: var(--growth-mark);
+  opacity: 0.56;
+}
+.growth-art[data-edition="scroll"] .growth-traces,
+.growth-art[data-edition="bloom"] .growth-traces {
+  fill: var(--growth-line);
+}
+.growth-art .growth-wash {
+  fill: var(--growth-bank);
+  fill-opacity: var(--growth-wash);
+}
+.growth-art .growth-bank {
+  stroke: var(--growth-bank);
+  stroke-width: calc(var(--growth-weight) * 1.76);
+  stroke-opacity: 0.72;
+}
+.growth-art[data-edition="paper"] .growth-bank {
+  stroke: var(--stock);
+}
+.growth-art .growth-line,
+.growth-art .growth-tip {
+  stroke: var(--growth-line);
+  stroke-width: calc(var(--growth-weight) * var(--growth-core));
+}
+.growth-art .growth-tip {
+  display: none;
+}
+.growth-art .growth-echo {
+  stroke: var(--growth-echo);
+  stroke-width: var(--growth-rim);
+  stroke-opacity: 0.81;
+}
+.growth-art .growth-crown .growth-echo {
+  stroke-width: calc(1.3 * var(--growth-rim));
+}
+.growth-art .growth-root path {
+  fill: var(--growth-mark);
+  stroke: var(--stock);
+  stroke-width: 2.6px;
+  paint-order: stroke fill;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .growth-art[data-instant="false"] {
+    --growth-glide: var(--glide, cubic-bezier(0.26, 0.04, 0.16, 1));
+    --growth-move: var(--shift, 720ms) var(--growth-glide);
+  }
+  .growth-art[data-overview="true"][data-instant="false"] {
+    --growth-move: var(--settle, 1.05s) var(--growth-glide);
+  }
+  .growth-art[data-instant="false"] .growth-stem path {
+    transition:
+      d var(--growth-move),
+      stroke-width var(--growth-move);
+  }
+  .growth-art[data-instant="false"] .growth-root {
+    transition: transform var(--growth-move);
+  }
+  .growth-art[data-instant="false"] [data-current="true"] .growth-stem {
+    --draw: 430ms;
+  }
+  .growth-art[data-instant="false"] [data-current="true"] .growth-stem[data-fork="true"] {
+    --draw: min(540ms, var(--duration, 500ms));
+  }
+  .growth-art[data-instant="false"] [data-current="true"] .growth-stem path {
+    stroke-dasharray: 1;
+    animation: growth-flow var(--draw) var(--growth-glide) var(--growth-start) backwards;
+  }
+  .growth-art[data-instant="false"] [data-current="true"] .growth-stem .growth-tip {
+    display: block;
+    stroke: var(--growth-mark);
+    stroke-width: calc(var(--growth-weight) * 1.8);
+    stroke-dasharray: 0.04 1;
+    stroke-dashoffset: -1;
+    animation-name: growth-tip;
+  }
+  .growth-art[data-instant="false"] [data-current="true"] .growth-stem .growth-wash {
+    animation-name: growth-ink;
+  }
+  .growth-art[data-instant="false"] .growth-crown {
+    transform-origin: 0 0;
+    animation: growth-open var(--duration, 540ms) var(--growth-glide) 220ms backwards;
+  }
+  .growth-art[data-instant="false"] .growth-root[data-current="true"] path {
+    --growth-pose: scale(0.36);
+    animation: growth-open 280ms ease-out 130ms backwards;
+  }
+}
+@keyframes growth-flow {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes growth-tip {
+  from {
+    stroke-dashoffset: 0.04;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+@keyframes growth-open {
+  from {
+    opacity: 0;
+    transform: var(--growth-pose);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes growth-ink {
+  0%,
+  24% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}

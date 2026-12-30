@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,6 +11,8 @@ import {
   GalleryHorizontalEnd,
   GalleryVerticalEnd,
   Image as ImageIcon,
+  Maximize2,
+  Minimize2,
   Frame,
   Pause,
   Play,
@@ -34,12 +36,14 @@ import { Calendar, DayBook } from "./Diary";
 import { MuseumArt } from "./MuseumArt";
 import { Panorama } from "./Panorama";
 import { panorama, sheetSize } from "./composition";
+import { growth, type BoardSize } from "./growth";
 import { RecapArt } from "./RecapArt";
 import { RecapAxis } from "./RecapAxis";
 import { usePoster } from "./usePoster";
 import { useWallPosters } from "./useWallPosters";
 import "./watch-recap.css";
 import "./panorama.css";
+import "./growth.css";
 import "./diary.css";
 
 interface Props {
@@ -53,7 +57,7 @@ const modes = [
     id: "panorama",
     name: "按天回顾",
     icon: GalleryHorizontalEnd,
-    hint: "每个观影日停留一次，最后汇集所有作品",
+    hint: "海报在观看日期上展开，最后汇成完整轨迹",
   },
   {
     id: "calendar",
@@ -120,6 +124,12 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   const [cursor, setCursor] = useState<number | null>(reduced ? null : days[0].first.day);
   const [gridDate, setGridDate] = useState(timeline.last.day);
   const [sheet, setSheet] = useState(0);
+  const [boardSize, setBoardSize] = useState<BoardSize>({ w: 0, h: 0 });
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [dialDate, setDialDate] = useState<number | null>(null);
+  const [collection, setCollection] = useState(false);
+  const [filled, setFilled] = useState(false);
+  const [instant, setInstant] = useState(false);
   const [viewArt, setViewArt] = useState(false);
   const [selected, setSelected] = useState(reel.date[0]);
   const [origin, setOrigin] = useState<{ mode: Exclude<Axis, "day">; scene: Moment }>({
@@ -137,6 +147,13 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   const inDay = mode === "day";
   const complete = cursor === null;
   const frame = complete ? end : timeline.closestDay(cursor);
+  const dialIndex =
+    timeline.calendar && dialDate !== null && !collection
+      ? timeline.closestDay(dialDate)
+      : undefined;
+  const dialMonth =
+    dialIndex !== undefined ? timeline.calendar?.[days[dialIndex].first.month] : undefined;
+  const dial = dialMonth?.days.length ? dialMonth : undefined;
   const gridIndex = timeline.closestDay(gridDate);
   const selectedDay = timeline.closestDay(selected.day);
   const list = inDay ? days[selectedDay].entries : mode === "echo" ? reel.echo : reel.clock;
@@ -152,8 +169,23 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       0,
     );
   }, [wide, grid, list, selected]);
+  const plan = useMemo(
+    () =>
+      wide && !collection && boardSize.w && boardSize.h
+        ? growth(
+            timeline,
+            frame,
+            boardSize,
+            edition,
+            format === "type",
+            dial ? dialDate : anchor,
+            dial,
+          )
+        : null,
+    [wide, collection, timeline, frame, boardSize, edition, format, anchor, dial, dialDate],
+  );
   const current = wide
-    ? days[Math.min(frame, end - 1)].first
+    ? days[plan?.selected ?? dialIndex ?? Math.min(frame, end - 1)].first
     : grid
       ? days[gridIndex].first
       : list[index];
@@ -162,17 +194,17 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   const covers = useMemo(() => {
     if (grid) return timeline.onDay(gridIndex);
     if (!wide) return [];
-    return complete
-      ? timeline.covers.slice(page * sheetSize, (page + 1) * sheetSize)
-      : timeline.recent(frame);
-  }, [grid, gridIndex, wide, complete, timeline, frame, page]);
+    return collection
+      ? titles.slice(page * sheetSize, (page + 1) * sheetSize)
+      : (plan?.covers ?? []);
+  }, [grid, gridIndex, wide, collection, titles, timeline, plan, page]);
   const showPosters = format === "poster" && !viewArt;
   const wall = useWallPosters(
     watchItem,
     data.scope,
     covers,
     (wide || grid) && showPosters,
-    wide && !complete,
+    wide && !collection && !complete && !dial,
   );
   const partner = (mode === "echo" ? reel.sameMinute : reel.anotherDay).get(current.key);
   const poster = usePoster(watchItem, data.scope, current, !wide && !grid && showPosters);
@@ -218,12 +250,13 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   useEffect(() => {
     // The button opening a day is removed with its view. Keep arrow keys in the dialog.
     const modal = dialog.current;
-    if (!modal?.open || modal.contains(document.activeElement)) return;
+    if (playing || !document.hasFocus() || !modal?.open || modal.contains(document.activeElement))
+      return;
     const active = modal.querySelector<HTMLElement>(
       ".book-entry[aria-current], .calendar-grid [aria-current], .recap-axis",
     );
     (active ?? modal).focus({ preventScroll: true });
-  }, [mode, viewArt, at, complete]);
+  }, [mode, viewArt, at, complete, playing, collection, dial]);
 
   useEffect(() => {
     if (!playing || viewArt || grid) return;
@@ -250,11 +283,31 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     setError("");
     setSelected(m);
   }
-  function seek(to: number) {
+  function seek(to: number, immediate = false) {
     pause();
+    setCollection(false);
+    setDialDate(null);
+    setInstant(immediate);
+    setAnchor(null);
     returnControl.current = null;
     setSheet(0);
     setCursor(to >= end ? null : days[Math.max(0, to)].first.day);
+  }
+  function toggleDial() {
+    pause();
+    returnControl.current = null;
+    setInstant(false);
+    setDialDate(dial ? null : current.day);
+  }
+  function selectMonth(month: number) {
+    const bucket = timeline.calendar?.[month];
+    if (bucket?.days.length) setDialDate(days[bucket.days[0]].first.day);
+  }
+  function toggleCollection() {
+    pause();
+    returnControl.current = null;
+    setInstant(false);
+    setCollection(!collection);
   }
   function selectGrid(i: number) {
     if (days[i]) setGridDate(days[i].first.day);
@@ -282,15 +335,36 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       setAxis(origin.mode);
       setSelected(origin.scene);
     } else if (grid) setAxis("panorama");
+    else if (wide && collection) toggleCollection();
+    else if (wide && dial) toggleDial();
+    else if (filled) setFilled(false);
     else onClose();
   }
+  // A second native dialog cancel can be non-cancelable. Handle a key press
+  // once, even in the gap while the previous view's focus is being restored.
+  const escape = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.isComposing || e.defaultPrevented || !dialog.current?.open) return;
+    e.preventDefault();
+    if (!e.repeat) back();
+  });
+  useEffect(() => {
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
   function step(to: number) {
-    if (wide) seek(to);
+    if (wide && dial) {
+      const next = timeline.activeMonths[to];
+      if (next) selectMonth(next.month);
+    } else if (wide) seek(to);
     else if (grid) selectGrid(to);
     else if (list[to]) choose(list[to]);
   }
   function changeAxis(next: Exclude<Axis, "day">) {
-    if (next === mode) return;
+    if (next === mode) {
+      if (wide && collection) toggleCollection();
+      else if (wide && dial) toggleDial();
+      return;
+    }
     if (next === "calendar") {
       enterCalendar(at);
       return;
@@ -306,15 +380,25 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   }
   function replay(from = 0) {
     returnControl.current = null;
+    setCollection(false);
+    setDialDate(null);
+    setAnchor(null);
+    setInstant(false);
     setSheet(0);
     setCursor(days[from].first.day);
     setAxis("panorama");
     setPlaying(true);
   }
   function play() {
+    if (wide && dial) return replay(dial.days[0]);
     if (wide && complete) return replay();
+    if (wide && collection) {
+      setCollection(false);
+      setDialDate(null);
+    }
     if (!wide && !playing && index === list.length - 1) choose(list[0]);
     setError("");
+    setInstant(false);
     setPlaying(!playing);
   }
   function anotherDate(direction: number) {
@@ -360,11 +444,30 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     }
   }
 
-  const position = wide ? frame : grid ? gridIndex : index;
-  const finished = wide ? complete : index === list.length - 1;
-  const playName = playing ? "暂停回顾" : finished ? "从头播放" : "播放回顾";
+  const browsingMonths = wide && !!dial;
+  const position = browsingMonths
+    ? timeline.monthFor(at)
+    : wide
+      ? complete && plan
+        ? plan.last + 1
+        : frame
+      : grid
+        ? gridIndex
+        : index;
+  const finished = browsingMonths
+    ? position === timeline.activeMonths.length - 1
+    : wide
+      ? complete
+      : index === list.length - 1;
+  const playName = browsingMonths
+    ? "从这个月开始回顾"
+    : playing
+      ? "暂停回顾"
+      : finished
+        ? "从头播放"
+        : "播放回顾";
   const canPlay = !grid && (wide || list.length > 1);
-  const label = wide ? "个观影日" : "条记录";
+  const label = browsingMonths ? "个有记录的月份" : wide ? "个观影日" : "条记录";
   const previous = modes.find((item) => item.id === origin.mode)!.name;
   return (
     <dialog
@@ -372,6 +475,9 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       className="watch-recap"
       data-edition={edition}
       data-axis={mode}
+      data-filled={filled}
+      data-quick={speed === "quick"}
+      data-growth={wide && !collection && !viewArt}
       aria-label="观影回顾"
       onCancel={(e) => {
         e.preventDefault();
@@ -384,7 +490,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
         const move = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
         if (move) {
           e.preventDefault();
-          if (e.shiftKey && (inDay || wide || grid)) {
+          if (e.shiftKey && !browsingMonths && (inDay || wide || grid)) {
             const month = timeline.activeMonths[timeline.monthFor(at) + move];
             if (month) {
               const next = month.days[0];
@@ -399,7 +505,11 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
         }
         if ((e.key === "Home" || e.key === "End") && !grid) {
           e.preventDefault();
-          step(e.key === "Home" ? 0 : (wide ? end : list.length) - 1);
+          step(
+            e.key === "Home"
+              ? 0
+              : (browsingMonths ? timeline.activeMonths.length : wide ? end : list.length) - 1,
+          );
         }
         if (inDay && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
           e.preventDefault();
@@ -495,6 +605,14 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
             </div>
           )}
           <button
+            className="recap-expand"
+            aria-label={filled ? "还原回顾窗口" : "铺满窗口"}
+            title={filled ? "还原回顾窗口" : "铺满窗口"}
+            onClick={() => setFilled(!filled)}
+          >
+            {filled ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          </button>
+          <button
             className="recap-close"
             onClick={() => (viewArt ? setViewArt(false) : onClose())}
             aria-label={viewArt ? "返回回顾" : "关闭回顾"}
@@ -512,7 +630,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
           key={"museum/" + edition}
           edition={edition}
           full={viewArt}
-          progress={wide && complete ? 1 : timeline.position(at)}
+          progress={wide && (complete || collection) ? 1 : timeline.position(at)}
           back={() => setViewArt(false)}
         />
         {!viewArt &&
@@ -520,6 +638,15 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
             <Panorama
               timeline={timeline}
               frame={frame}
+              size={boardSize}
+              resize={setBoardSize}
+              plan={plan}
+              collection={collection}
+              toggleCollection={toggleCollection}
+              turnTo={dial ? setDialDate : setAnchor}
+              toggleDial={toggleDial}
+              selectMonth={selectMonth}
+              instant={reduced || instant}
               playing={playing}
               edition={edition}
               covers={covers}
@@ -759,8 +886,12 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
               <button
                 onClick={() => step(position + 1)}
                 disabled={finished}
-                aria-label={"下一" + label}
-                title={"下一" + label + (inDay ? " (↓)" : " (→)")}
+                aria-label={wide && !dial && frame === end - 1 ? "查看完整轨迹" : "下一" + label}
+                title={
+                  wide && !dial && frame === end - 1
+                    ? "查看完整轨迹 (→)"
+                    : "下一" + label + (inDay ? " (↓)" : " (→)")
+                }
               >
                 <ChevronRight size={18} />
               </button>
