@@ -504,6 +504,11 @@ export const en = {
   mpvAuto: "Auto",
   mpvFilm: "Live action",
   mpvAnime: "Anime",
+  mpvNoSpoilers: "Hide upcoming titles and stills",
+  mpvEpisode: "Queue item {{n}}",
+  mpvPicture: "Picture",
+  mpvTrends: "Performance",
+  mpvGpuTime: "Render {{ms}} ms (excluding external inference and VPP)",
   mpvCinemaTemporary:
     "Content type applies to this session. Other changes apply to this item only. Positive delays play later.",
   mpvReading: "Reading player details…",

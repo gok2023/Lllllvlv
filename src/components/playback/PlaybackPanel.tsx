@@ -3,7 +3,8 @@ import { serverLabel } from "../../shared/servers";
 import { Slider } from "../ui/slider";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRuntime } from "../../runtime/context";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Tabs } from "radix-ui";
 import { Input } from "../ui/input";
 import { MpvPanel } from "./MpvPanel";
@@ -26,6 +27,63 @@ import { formatTime, type RunAction } from "../../ui";
 import { ServerIcon } from "../shared/IntegrationIcon";
 import { PopupSurface } from "../shared/PopupSurface";
 
+function Preview({ file, index, seconds }: { file: string; index: number; seconds?: number }) {
+  const { api } = useRuntime();
+  const [url, setUrl] = useState<string | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  const timeline = seconds !== undefined;
+  useEffect(() => {
+    let live = true;
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      pending = setTimeout(
+        () => {
+          void api
+            .playbackStill?.(file, index, seconds)
+            .then((image) => {
+              if (live) setUrl(image);
+            })
+            .catch(() => {});
+        },
+        timeline ? 180 : 260,
+      );
+    };
+    if (!window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      clearTimeout(pending);
+      if (entry.isIntersecting) {
+        load();
+        observer.disconnect();
+      }
+    });
+    if (ref.current) observer.observe(ref.current);
+    return () => {
+      live = false;
+      observer.disconnect();
+      clearTimeout(pending);
+    };
+  }, [api, file, index, seconds, timeline]);
+  return (
+    <span
+      ref={ref}
+      className={
+        timeline
+          ? "pointer-events-none absolute bottom-5 left-1/2 z-20 -translate-x-1/2 overflow-hidden rounded-md bg-popover shadow-lg"
+          : "block h-10 w-16 shrink-0 overflow-hidden rounded-md bg-muted"
+      }
+    >
+      {url && (
+        <img className={timeline ? "w-40 max-w-none" : "size-full object-cover"} src={url} alt="" />
+      )}
+      {timeline && (
+        <span className="block px-2 py-1 text-center text-xs tabular-nums">
+          {formatTime(seconds)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function PlaybackPanel({
   state,
   run,
@@ -38,6 +96,10 @@ export function PlaybackPanel({
   const { t } = useAppTranslation();
   const [seekPosition, setSeekPosition] = useState<number | null>(null);
   const playback = state.playback;
+  const [point, updatePoint] = useState<{ file?: string; value: number } | null>(null);
+  const setHover = (value: number | null) =>
+    updatePoint(value === null ? null : { file: playback.mpvFile, value });
+  const hover = point && point.file === playback.mpvFile ? point.value : null;
   const server = state.settings.servers.find(
     (server) => server.id === state.playbackSource?.serverId,
   );
@@ -173,18 +235,40 @@ export function PlaybackPanel({
                 </div>
                 <div className="flex flex-1 items-center gap-2.5 [&>span]:text-[11px] [&>span]:text-muted-foreground [&>span]:tabular-nums">
                   <span>{formatTime(seekPosition ?? playback.position)}</span>
-                  <Slider
-                    aria-label={t("position")}
-                    min={0}
-                    max={playback.duration || 1}
-                    value={[seekPosition ?? Math.min(playback.position, playback.duration || 1)]}
-                    disabled={!playable || !playback.duration}
-                    onValueChange={([seconds]) => setSeekPosition(seconds)}
-                    onValueCommit={([seconds]) => {
-                      setSeekPosition(null);
-                      void run("seek", (desktop) => desktop.control({ action: "seek", seconds }));
+                  <div
+                    className="relative min-w-0 flex-1"
+                    onPointerLeave={() => setHover(null)}
+                    onPointerMove={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setHover(
+                        Math.round(
+                          Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)) *
+                            playback.duration,
+                        ),
+                      );
                     }}
-                  />
+                  >
+                    {playable && state.playbackPopupOpen && playback.mpvFile && hover !== null && (
+                      <Preview
+                        key={playback.mpvFile + hover}
+                        index={playback.index}
+                        file={playback.mpvFile}
+                        seconds={hover}
+                      />
+                    )}
+                    <Slider
+                      aria-label={t("position")}
+                      min={0}
+                      max={playback.duration || 1}
+                      value={[seekPosition ?? Math.min(playback.position, playback.duration || 1)]}
+                      disabled={!playable || !playback.duration}
+                      onValueChange={([seconds]) => setSeekPosition(seconds)}
+                      onValueCommit={([seconds]) => {
+                        setSeekPosition(null);
+                        void run("seek", (desktop) => desktop.control({ action: "seek", seconds }));
+                      }}
+                    />
+                  </div>
                   <span>{formatTime(playback.duration)}</span>
                 </div>
               </>
@@ -194,7 +278,7 @@ export function PlaybackPanel({
             <Tabs.Root
               key={playable && playback.mpvFile ? "mpv" : "basic"}
               defaultValue="queue"
-              className="flex min-h-36 flex-1 flex-col border-t"
+              className="playback-sections flex min-h-36 flex-1 flex-col border-t"
             >
               <Tabs.List
                 className="flex shrink-0 items-center gap-4 border-b px-5 text-xs font-medium text-muted-foreground [&>button]:flex [&>button]:items-center [&>button]:gap-1.5 [&>button]:border-b-2 [&>button]:border-transparent [&>button]:py-2.5 [&>button]:hover:text-foreground [&>button[data-state=active]]:border-primary [&>button[data-state=active]]:text-primary"
@@ -259,6 +343,7 @@ function PlayQueue({
   open: boolean;
 }) {
   const { t } = useAppTranslation();
+  const [hide, setHide] = useState(false);
   const [search, setSearch] = useState("");
   const current = useRef<HTMLButtonElement>(null);
   const playable = playback.status === "playing" || playback.status === "paused";
@@ -278,6 +363,12 @@ function PlayQueue({
   }, [open, query, playback.index]);
   return (
     <>
+      {playback.mpvFile && playback.queue.length > 1 && (
+        <label className="flex items-center gap-2 px-5 pt-2 text-xs text-muted-foreground">
+          <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />
+          {t("mpvNoSpoilers")}
+        </label>
+      )}
       {searchable && (
         <div className="flex items-center gap-2 px-5 pt-2">
           <Input
@@ -322,7 +413,23 @@ function PlayQueue({
               }
             >
               <span>{index + 1}</span>
-              <strong>{item.title}</strong>
+              {open &&
+                playback.mpvFile &&
+                playback.queue.length > 1 &&
+                (!hide || index <= playback.index) && (
+                  <Preview key={playback.mpvFile} file={playback.mpvFile} index={index} />
+                )}
+              <strong>
+                {hide && index > playback.index ? t("mpvEpisode", { n: index + 1 }) : item.title}
+                {!!item.duration && (
+                  <small className="mt-1 block text-muted-foreground tabular-nums">
+                    {formatTime(
+                      index === playback.index ? playback.position : (item.position ?? 0),
+                    )}{" "}
+                    / {formatTime(item.duration)}
+                  </small>
+                )}
+              </strong>
               {index === playback.index && <Play size={13} />}
             </Button>
           </li>

@@ -156,6 +156,45 @@ export function MpvPanel({ file }: { file: string }) {
           </>
         )}
       </dl>
+      {d.processing && (
+        <section className="space-y-1.5 rounded-lg bg-muted/60 p-3 text-xs leading-relaxed">
+          <div className="flex justify-between gap-2">
+            <strong>{d.processing.summary}</strong>
+            <span className="shrink-0 tabular-nums">
+              {d.processing.w}×{d.processing.h}
+            </span>
+          </div>
+          <p>
+            {join(
+              d.processing.state,
+              d.processing.scale,
+              d.processing.motion,
+              d.processing.fps ? d.processing.fps.toFixed(2) + " fps" : undefined,
+            )}
+          </p>
+          <p className="text-muted-foreground">{d.processing.detail}</p>
+          <p className="tabular-nums">
+            {join(
+              d.processing.ai,
+              d.processing.ms > 0 ? t("mpvGpuTime", { ms: d.processing.ms.toFixed(1) }) : undefined,
+            )}
+          </p>
+          <div className="flex flex-wrap gap-1 pt-1">
+            {(["picture", "info", "history", "queue"] as const).map((value, i) => (
+              <Button
+                key={value}
+                variant="outline"
+                size="xs"
+                disabled={busy}
+                onClick={() => update.mutate({ option: "cinema-panel", value })}
+              >
+                {["P", "F9", "Ctrl+F9", "L"][i]} ·{" "}
+                {[t("mpvPicture"), t("playbackInfo"), t("mpvTrends"), t("queue")][i]}
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
       {d.cinema && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
           <span className="font-medium">{t("mpvMode")}</span>

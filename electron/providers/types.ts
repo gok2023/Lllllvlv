@@ -23,6 +23,7 @@ export type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 export interface PlaybackClient {
   readonly identity: string;
   itemUrl?(itemId: string): Promise<string>;
+  readonly previews?: import("./emby/previews").PreviewReader;
   resolveQueue(intent: PlayIntent): Promise<PlaybackItem[]>;
   prepare(
     item: PlaybackItem,

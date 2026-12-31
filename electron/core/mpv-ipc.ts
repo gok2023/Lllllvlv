@@ -25,7 +25,8 @@ export class MpvIPC extends EventEmitter {
             reject(error);
           });
         });
-        this.socket.on("data", (data) => this.consume(data.toString()));
+        this.socket.setEncoding("utf8");
+        this.socket.on("data", (data: string) => this.consume(data));
         this.socket.on("error", (error) => this.emit("disconnected", error));
         this.socket.on("close", () => {
           this.rejectPending();

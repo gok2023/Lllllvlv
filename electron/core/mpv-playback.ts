@@ -6,7 +6,28 @@ import { UserFacingError } from "../../src/shared/i18n";
 import type { MpvIPC } from "./mpv-ipc";
 
 const mode = z.enum(cinemaModes);
+const label = z
+  .string()
+  .min(1)
+  .max(110)
+  .regex(/^[\p{L}\p{N}\p{P}\p{Zs}×→∶+·]+$/u)
+  .refine((v) => !v.includes("://"));
+const inspection = z.object({
+  w: z.number().int().positive(),
+  h: z.number().int().positive(),
+  summary: label,
+  detail: label,
+  state: label,
+  scale: label,
+  motion: label,
+  ai: label,
+  tier: z.number().int().min(0).max(20),
+  ms: z.number().min(0).max(10000),
+  limited: z.boolean(),
+});
 const properties = [
+  "estimated-vf-fps",
+  "user-data/cinema-version",
   "video-params",
   "video-format",
   "current-tracks/video/dolby-vision-profile",
@@ -38,6 +59,10 @@ export const mpvRequest = z.strictObject({
       z.strictObject({ option: z.literal("audio-delay"), value: z.number().min(-10).max(10) }),
       z.strictObject({ option: z.literal("sub-delay"), value: z.number().min(-60).max(60) }),
       z.strictObject({ option: z.literal("sub-visibility"), value: z.boolean() }),
+      z.strictObject({
+        option: z.literal("cinema-panel"),
+        value: z.enum(["picture", "info", "history", "queue"]),
+      }),
       z.strictObject({ option: z.literal("cinema-mode"), value: mode }),
     ])
     .optional(),
@@ -63,12 +88,33 @@ function transfer(gamma: unknown) {
 export class MpvPlayback {
   readonly id = randomUUID();
   private cinema = false;
+  private supportsPanel = false;
   constructor(private readonly ipc: MpvIPC) {}
 
+  async buffering() {
+    return (await this.ipc.command(["get_property", "paused-for-cache"])) === true;
+  }
+  async publishSegments(load: () => Promise<{ start: number; end: number; kind: string }[]>) {
+    if ((await this.ipc.command(["get_property", "user-data/cinema-version"])) !== 1) return;
+    const token = await this.ipc.command(["get_property", "user-data/cinema-session"]);
+    if (typeof token !== "string") return;
+    const spans = await load();
+    if (spans.length)
+      await this.ipc.command([
+        "script-message-to",
+        "cinema",
+        "segments",
+        token,
+        JSON.stringify(spans),
+      ]);
+  }
   async details(change?: MpvAdjustment): Promise<MpvDetails | null> {
     // Unavailable properties are common on older builds and audio-only files.
     const read = (name: string) => this.ipc.command(["get_property", name]).catch(() => undefined);
-    if (change?.option === "cinema-mode") {
+    if (change?.option === "cinema-panel") {
+      if (!this.supportsPanel) throw new UserFacingError("mpvFailed");
+      await this.ipc.command(["script-message-to", "cinema", change.value]);
+    } else if (change?.option === "cinema-mode") {
       if (!this.cinema) throw new UserFacingError("mpvFailed");
       await this.ipc.command(["script-message-to", "cinema", "preset", change.value]);
       // Script messages are asynchronous. Give Lua a chance to publish its decision.
@@ -98,8 +144,19 @@ export class MpvPlayback {
     this.cinema = !!cinema;
     if (change?.option === "cinema-mode" && cinema?.selected !== change.value)
       throw new UserFacingError("mpvFailed");
+    this.supportsPanel = !!cinema && data.get("user-data/cinema-version") === 1;
+    if (this.supportsPanel) {
+      await this.ipc.command(["script-message-to", "cinema", "inspect"]);
+      await delay(45);
+    }
+    const result = this.supportsPanel
+      ? inspection.safeParse(await read("user-data/cinema-inspect"))
+      : null;
     return {
       cinema,
+      processing: result?.success
+        ? { ...result.data, fps: number(data.get("estimated-vf-fps")) }
+        : undefined,
       width: number(v.w),
       height: number(v.h),
       fps: number(data.get("container-fps")),

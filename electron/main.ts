@@ -2075,6 +2075,44 @@ function setupIPC() {
   handle("app:control", async (input) => {
     await playback.control(controlSchema.parse(input));
   });
+  ipcMain.handle("app:playback-still", async (event, input) => {
+    own(event);
+    if (
+      !isLiveWindow(playbackPopup) ||
+      event.sender !== playbackPopup.webContents ||
+      !playbackPopup.isVisible()
+    )
+      return null;
+    const { file, index, seconds } = z
+      .strictObject({
+        file: z.uuid(),
+        index: z.number().int().min(0).max(9999),
+        seconds: z.number().min(0).max(86400).optional(),
+      })
+      .parse(input);
+    if (playback.mpv?.id !== file) return null;
+    try {
+      const still = await playback.still(index, seconds);
+      if (!still || playback.mpv?.id !== file || !playbackPopup?.isVisible()) return null;
+      let image = nativeImage.createFromBuffer(still.bytes);
+      if (image.isEmpty()) return null;
+      if (still.crop) {
+        const size = image.getSize();
+        if (
+          still.crop.x + still.crop.width > size.width ||
+          still.crop.y + still.crop.height > size.height
+        )
+          return null;
+        image = image.crop(still.crop);
+      }
+      if (image.isEmpty()) return null;
+      const { width, height } = image.getSize();
+      if (width < 1 || height > width * 3) return null;
+      return image.resize({ width: 200 }).toDataURL();
+    } catch {
+      return null;
+    }
+  });
   ipcMain.handle("app:mpv-playback", async (event, input) => {
     own(event);
     if (!isLiveWindow(playbackPopup) || event.sender !== playbackPopup.webContents)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   AlertCircle,
@@ -59,6 +59,50 @@ export function BrowserShell() {
   const stranding = state.settings.visualTheme === "death-stranding";
   const scenes = state["death-stranding"]?.installed?.backgrounds;
   const shell = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLElement>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const remember = () => {
+      const active = document.activeElement;
+      lastFocus.current =
+        active instanceof HTMLElement && shell.current?.contains(active) ? active : null;
+    };
+    const restore = () => {
+      const node = lastFocus.current;
+      if (node?.isConnected && document.activeElement === document.body && !node.closest("[inert]"))
+        node.focus({ preventScroll: true });
+    };
+    window.addEventListener("blur", remember);
+    window.addEventListener("focus", restore);
+    return () => {
+      window.removeEventListener("blur", remember);
+      window.removeEventListener("focus", restore);
+    };
+  }, []);
+  const positions = useRef(new Map<string, number>());
+  const playing = state.playback.status === "playing" && state.settings.fullscreen;
+  useLayoutEffect(() => {
+    const host = content.current;
+    if (!host || page === "library" || pathname === settingsPaths.statistics) return;
+    const memory = positions.current;
+    const top = memory.get(pathname);
+    host.dataset.arrival = top === undefined ? "fresh" : "resume";
+    host.scrollTop = top ?? 0;
+    const remember = () => memory.set(pathname, host.scrollTop);
+    host.addEventListener("scroll", remember, { passive: true });
+    return () => {
+      host.removeEventListener("scroll", remember);
+      if (!memory.has(pathname)) memory.set(pathname, 0);
+      delete host.dataset.arrival;
+    };
+  }, [pathname, page]);
+  useEffect(() => {
+    const node = shell.current;
+    const sync = () => node?.toggleAttribute("data-quiet", document.hidden || playing);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [playing]);
   useNightreignEntrance(shell, nightreign && page === "home" ? "home" : undefined);
   const portraits = state.nightreign?.installed?.backgrounds;
   const artwork = useMemo(
@@ -429,6 +473,7 @@ export function BrowserShell() {
         </div>
       </header>
       <main
+        ref={content}
         inert={showingBackground}
         className={`relative min-h-0 flex-1 ${pathname === settingsPaths.statistics ? "overflow-hidden" : "overflow-auto"} ${page === "library" ? "flex flex-col" : ""}`}
       >

@@ -18,7 +18,7 @@ export function ServerRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2 border-b py-1">
+    <div className="server-entry flex items-center gap-2 border-b py-1">
       <Button
         variant="ghost"
         className="h-auto min-w-0 flex-1 justify-start gap-3 px-3 py-4 text-left whitespace-normal"

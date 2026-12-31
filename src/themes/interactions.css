@@ -1,0 +1,121 @@
+:root {
+  --touch-time: 130ms;
+  --arrival-time: 160ms;
+  --arrival-x: 0px;
+  --arrival-y: 2px;
+  --arrival-opacity: 0.82;
+  --row-shift: 1px;
+  --settle: cubic-bezier(0.2, 0, 0, 1);
+}
+:root[data-visual-theme="slate"] {
+  --arrival-x: 4px;
+  --arrival-y: 0px;
+  --row-shift: 2px;
+  --touch-time: 110ms;
+}
+:root[data-visual-theme="elysium"] {
+  --arrival-time: 280ms;
+  --arrival-opacity: 0.68;
+  --arrival-y: 4px;
+  --touch-time: 175ms;
+  --settle: cubic-bezier(0.22, 0.6, 0.24, 1);
+}
+:root[data-visual-theme="nightreign"] {
+  --arrival-time: 240ms;
+  --arrival-opacity: 0.74;
+  --arrival-y: 0px;
+  --touch-time: 160ms;
+}
+:root[data-visual-theme="death-stranding"] {
+  --arrival-time: 210ms;
+  --arrival-x: -5px;
+  --arrival-y: 0px;
+  --row-shift: 3px;
+  --settle: cubic-bezier(0.14, 0.72, 0.26, 1);
+}
+@keyframes surface-arrive {
+  from {
+    opacity: var(--arrival-opacity);
+    translate: var(--arrival-x) var(--arrival-y);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes tab-appear {
+  from {
+    opacity: 0.65;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is([role="dialog"], [role="menu"], [role="listbox"])[data-state="open"],
+  .elysium-enjoy-overlay {
+    animation: tab-appear var(--touch-time) ease-out;
+  }
+  .browser-shell .toolbar [aria-haspopup="dialog"] svg:not(.animate-spin) {
+    animation: tab-appear var(--touch-time) ease-out;
+  }
+  .playback-sections img {
+    animation: tab-appear var(--touch-time) ease-out;
+  }
+  .browser-shell
+    > main[data-arrival="fresh"]
+    > :not(.settings-layout, .statistics-frame, [role="alert"]),
+  .browser-shell
+    > main[data-arrival="fresh"]
+    .settings-layout
+    section[data-route-content]
+    > :first-child,
+  .playback-sections [role="tabpanel"][data-state="active"] {
+    animation: surface-arrive var(--arrival-time) var(--settle);
+  }
+  .browser-tab,
+  .toolbar [role="status"] {
+    animation: tab-appear var(--touch-time) ease-out;
+  }
+  .browser-tab,
+  .tab-close,
+  .new-tab,
+  .playback-sections [role="tab"] {
+    transition:
+      color var(--touch-time),
+      background-color var(--touch-time),
+      border-color var(--touch-time),
+      opacity var(--touch-time);
+  }
+  .server-entry > button > svg,
+  .server-entry > button > span {
+    transition: translate var(--touch-time) var(--settle);
+  }
+  .server-entry > button:is(:hover, :focus-visible):enabled > :is(svg, span) {
+    translate: var(--row-shift) 0;
+  }
+  .browser-shell [data-slot="button"]:enabled:active,
+  .playback-sections button:enabled:active {
+    scale: 0.985;
+    transition-duration: 75ms;
+  }
+  .browser-shell [data-slot="button"]:not(:active, .settings-sidebar button),
+  [data-slot="select-content"] {
+    transition-duration: var(--touch-time);
+  }
+  [data-slot="select-content"] {
+    animation-duration: var(--touch-time);
+  }
+  .browser-shell,
+  .browser-chrome,
+  .theme-surface-control,
+  .theme-surface-content {
+    transition:
+      background-color var(--arrival-time) ease-out,
+      border-color var(--touch-time),
+      color var(--touch-time);
+  }
+  .browser-shell[data-quiet] :is(.elysium-owned-background, .settings-layout)::before,
+  .browser-shell[data-quiet] :is(.elysium-owned-background, .settings-layout)::after,
+  .browser-shell[data-quiet]::before,
+  .browser-shell[data-quiet]::after {
+    animation-play-state: paused;
+  }
+}

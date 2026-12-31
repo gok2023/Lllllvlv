@@ -174,6 +174,7 @@ export function SettingsLayout() {
           <StrandingArt section={section} art={state["death-stranding"]?.installed?.backgrounds} />
         )}
         <section
+          data-route-content
           className={cn(
             "mb-6 min-w-0 scroll-mt-[30px]",
             pathname === settingsPaths.statistics && "flex min-h-0 flex-1 flex-col mb-0",

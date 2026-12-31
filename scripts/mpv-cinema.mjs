@@ -32,6 +32,7 @@ const message = (pack) => Buffer.from("Lllllvlv/mpv-cinema/win32-x64/v1\n" + JSO
 const folder = join(output, "win32-x64");
 const latest = join(folder, "latest.json");
 let revision = 1;
+let verified;
 if (existsSync(latest)) {
   const { signature, ...previous } = JSON.parse(readFileSync(latest, "utf8"));
   if (!verify(null, message(previous), pem, Buffer.from(signature, "base64")))
@@ -41,6 +42,7 @@ if (existsSync(latest)) {
     readFileSync(latest, "utf8")
   )
     throw new Error("Latest revision must match its archive");
+  verified = previous;
   revision = previous.revision + 1;
 }
 const files = {};
@@ -73,104 +75,122 @@ async function digest(path) {
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest("hex");
 }
-const assets = [];
-const names = new Set();
-mkdirSync(dependencies, { recursive: true });
-for (const { type, url, sha256 } of sources) {
-  const parsed = new URL(url);
-  const name = basename(parsed.pathname);
+const reuse = process.argv[6] === "--reuse-verified-assets";
+if (reuse) {
   if (
-    !["https://github.com", "https://raw.githubusercontent.com", "https://www.python.org"].includes(
-      parsed.origin,
-    ) ||
-    parsed.username ||
-    parsed.password ||
-    parsed.search ||
-    parsed.hash ||
-    !/^[a-z0-9_-][a-z0-9_.-]*$/i.test(name) ||
-    names.has(name.toLowerCase())
+    !verified ||
+    !/^[a-f0-9]{40}$/.test(verified.source) ||
+    git("diff", "--name-only", verified.source, source, "--", "tools").trim() ||
+    verified.assets.length !== sources.length ||
+    !sources.every(({ url, sha256, type }, i) => {
+      const asset = verified.assets[i];
+      return url === asset.url && sha256 === asset.sha256 && type === asset.type;
+    })
   )
-    throw new Error("Unexpected asset URL or duplicate filename");
-  names.add(name.toLowerCase());
-  const path = resolve(dependencies, name);
-  if (!existsSync(path)) {
-    const temporary = mkdtempSync(join(resolve(dependencies), "fetch-"));
-    try {
-      const part = join(temporary, name);
-      execFileSync(
-        "curl.exe",
-        [
-          "--fail",
-          "--silent",
-          "--show-error",
-          "--location",
-          "--proto",
-          "=https",
-          "--proto-redir",
-          "=https",
-          "--connect-timeout",
-          "20",
-          "--retry",
-          "2",
-          "--output",
-          part,
-          url,
-        ],
-        { windowsHide: true },
-      );
-      if ((await digest(part)) !== sha256) throw new Error("Download hash mismatch: " + name);
-      renameSync(part, path);
-    } finally {
-      rmSync(temporary, { recursive: true, force: true });
-    }
-  } else if ((await digest(path)) !== sha256) throw new Error("Source hash mismatch: " + name);
-  assets.push({ type, url, sha256, bytes: statSync(path).size, outputs: [] });
+    throw new Error("Reuse requires unchanged tools and identical signed sources");
 }
-const scratch = mkdtempSync(join(tmpdir(), "cinema-package-"));
-try {
-  const archive = (asset) => resolve(dependencies, basename(new URL(asset.url).pathname));
-  const byType = (type) => assets.find((a) => a.type === type);
-  const unpack = (exe, asset, to, items) =>
-    execFileSync(exe, ["x", archive(asset), "-y", "-o" + to, ...items], { windowsHide: true });
-  unpack(archive(byType("extractor")), byType("extra"), scratch, ["x64\\7za.exe"]);
-  const seven = join(scratch, "x64", "7za.exe");
-  const anime = Array.from(
-    read("tools/install.ps1").matchAll(/'(Anime4K_[\w.-]+\.glsl)'/g),
-    (m) => m[1],
-  );
-  if (!anime.length) throw new Error("Missing Anime4K file selection");
-  for (const asset of assets) {
-    const { type, sha256 } = asset;
-    if (type === "shader" || type === "preview") {
-      const path =
-        type === "preview"
-          ? "portable_config/scripts/thumbfast.lua"
-          : "portable_config/shaders/" + basename(archive(asset));
-      asset.outputs.push({ path, sha256 });
-      continue;
-    }
-    const entries = {
-      core: ["mpv.exe", "mpv.com", "d3dcompiler_43.dll", "mpv\\fonts.conf"],
-      ui: ["fonts\\*", "scripts\\uosc\\*", "-xr!ziggy-linux", "-xr!ziggy-darwin"],
-      anime,
-    }[type];
-    if (!entries) continue;
-    const dir = join(scratch, type);
-    unpack(seven, asset, dir, entries);
-    const prefix =
-      type === "core" ? "" : type === "ui" ? "portable_config/" : "portable_config/shaders/";
-    for (const item of readdirSync(dir, { recursive: true, withFileTypes: true })) {
-      if (!item.isFile()) continue;
-      const filename = join(item.parentPath, item.name);
-      const entry = filename.slice(dir.length + 1).replaceAll("\\", "/");
-      asset.outputs.push({ path: prefix + entry, entry, sha256: await digest(filename) });
-    }
-    asset.outputs.sort((a, b) => a.path.localeCompare(b.path, "en"));
-    if (type !== "ui" && asset.outputs.length !== entries.length)
-      throw new Error("Incomplete " + type);
+const assets = reuse ? verified.assets : [];
+if (!reuse) {
+  const names = new Set();
+  mkdirSync(dependencies, { recursive: true });
+  for (const { type, url, sha256 } of sources) {
+    const parsed = new URL(url);
+    const name = basename(parsed.pathname);
+    if (
+      ![
+        "https://github.com",
+        "https://raw.githubusercontent.com",
+        "https://www.python.org",
+      ].includes(parsed.origin) ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash ||
+      !/^[a-z0-9_-][a-z0-9_.-]*$/i.test(name) ||
+      names.has(name.toLowerCase())
+    )
+      throw new Error("Unexpected asset URL or duplicate filename");
+    names.add(name.toLowerCase());
+    const path = resolve(dependencies, name);
+    if (!existsSync(path)) {
+      const temporary = mkdtempSync(join(resolve(dependencies), "fetch-"));
+      try {
+        const part = join(temporary, name);
+        execFileSync(
+          "curl.exe",
+          [
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--connect-timeout",
+            "20",
+            "--retry",
+            "2",
+            "--output",
+            part,
+            url,
+          ],
+          { windowsHide: true },
+        );
+        if ((await digest(part)) !== sha256) throw new Error("Download hash mismatch: " + name);
+        renameSync(part, path);
+      } finally {
+        rmSync(temporary, { recursive: true, force: true });
+      }
+    } else if ((await digest(path)) !== sha256) throw new Error("Source hash mismatch: " + name);
+    assets.push({ type, url, sha256, bytes: statSync(path).size, outputs: [] });
   }
-} finally {
-  rmSync(scratch, { recursive: true, force: true });
+  const scratch = mkdtempSync(join(tmpdir(), "cinema-package-"));
+  try {
+    const archive = (asset) => resolve(dependencies, basename(new URL(asset.url).pathname));
+    const byType = (type) => assets.find((a) => a.type === type);
+    const unpack = (exe, asset, to, items) =>
+      execFileSync(exe, ["x", archive(asset), "-y", "-o" + to, ...items], { windowsHide: true });
+    unpack(archive(byType("extractor")), byType("extra"), scratch, ["x64\\7za.exe"]);
+    const seven = join(scratch, "x64", "7za.exe");
+    const anime = Array.from(
+      read("tools/install.ps1").matchAll(/'(Anime4K_[\w.-]+\.glsl)'/g),
+      (m) => m[1],
+    );
+    if (!anime.length) throw new Error("Missing Anime4K file selection");
+    for (const asset of assets) {
+      const { type, sha256 } = asset;
+      if (type === "shader" || type === "preview") {
+        const path =
+          type === "preview"
+            ? "portable_config/scripts/thumbfast.lua"
+            : "portable_config/shaders/" + basename(archive(asset));
+        asset.outputs.push({ path, sha256 });
+        continue;
+      }
+      const entries = {
+        core: ["mpv.exe", "mpv.com", "d3dcompiler_43.dll", "mpv\\fonts.conf"],
+        ui: ["fonts\\*", "scripts\\uosc\\*", "-xr!ziggy-linux", "-xr!ziggy-darwin"],
+        anime,
+      }[type];
+      if (!entries) continue;
+      const dir = join(scratch, type);
+      unpack(seven, asset, dir, entries);
+      const prefix =
+        type === "core" ? "" : type === "ui" ? "portable_config/" : "portable_config/shaders/";
+      for (const item of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+        if (!item.isFile()) continue;
+        const filename = join(item.parentPath, item.name);
+        const entry = filename.slice(dir.length + 1).replaceAll("\\", "/");
+        asset.outputs.push({ path: prefix + entry, entry, sha256: await digest(filename) });
+      }
+      asset.outputs.sort((a, b) => a.path.localeCompare(b.path, "en"));
+      if (type !== "ui" && asset.outputs.length !== entries.length)
+        throw new Error("Incomplete " + type);
+    }
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 const pack = {
   format: 1,

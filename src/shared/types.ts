@@ -145,7 +145,7 @@ export interface PlaybackState {
   playerName?: string;
   position: number;
   duration: number;
-  queue: { id: string; title: string }[];
+  queue: { id: string; title: string; duration?: number; position?: number }[];
   index: number;
   error?: string;
   syncError?: string;
@@ -417,6 +417,7 @@ export interface DesktopAPI {
     >,
   ): Promise<AppState>;
   control(this: void, control: PlaybackControl): Promise<void>;
+  playbackStill?(file: string, index: number, seconds?: number): Promise<string | null>;
   mpvPlayback(
     this: void,
     file: string,

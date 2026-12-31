@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Outlet, useLocation } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
@@ -38,10 +38,10 @@ export function App() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { clearError } = actions;
   useEffect(() => clearError(), [pathname, clearError]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.visualTheme = visualTheme;
   }, [visualTheme]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const keys = [
       "image",
@@ -79,7 +79,7 @@ export function App() {
     root.style.setProperty("--theme-background-foreground", preset.foreground);
     root.style.setProperty("--theme-background-muted-foreground", preset.mutedForeground);
   }, [visualTheme, state?.settings.visualBackground, artwork, stranding]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
     const sync = () =>

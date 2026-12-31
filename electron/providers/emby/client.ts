@@ -1,4 +1,5 @@
 import { UserFacingError, errorToken } from "../../../src/shared/i18n";
+import { PreviewReader } from "./previews";
 import { randomUUID } from "node:crypto";
 import type { AuthContext, MediaItem, MediaSource, MediaStream, PlaybackInfo } from "./types";
 import type {
@@ -35,7 +36,18 @@ export class EmbyClient implements PlaybackClient {
     readonly playbackHeaders: Record<string, string> = {},
     private readonly webBaseUrl = auth.baseUrl.replace(/\/emby\/?$/, ""),
     private readonly protocol: "emby" | "jellyfin" = "emby",
-  ) {}
+  ) {
+    this.previews = new PreviewReader(
+      fetcher,
+      auth.baseUrl,
+      protocol === "jellyfin"
+        ? { Authorization: this.authorization() }
+        : { "X-Emby-Token": auth.token },
+      auth.userId,
+      protocol === "jellyfin",
+    );
+  }
+  readonly previews: PreviewReader;
   async itemUrl(itemId: string): Promise<string> {
     // Emby's item route requires the remote server ID, not Freebo's local server UUID.
     const serverId =

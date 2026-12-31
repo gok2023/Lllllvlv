@@ -20,6 +20,17 @@ import {
 import { WindowsPlayerSession } from "./windows-player-session";
 import { redact } from "./redact";
 
+function queueEntry(media: PreparedMedia) {
+  const ticks = (
+    media.item.providerData as { UserData?: { PlaybackPositionTicks?: number } } | undefined
+  )?.UserData?.PlaybackPositionTicks;
+  return {
+    id: media.item.id,
+    title: title(media),
+    duration: media.runTimeTicks ? media.runTimeTicks / 1e7 : undefined,
+    position: typeof ticks === "number" ? ticks / 1e7 : undefined,
+  };
+}
 export const idlePlayback: PlaybackState = {
   status: "idle",
   position: 0,
@@ -37,6 +48,12 @@ export class PlaybackManager extends EventEmitter {
   }
   private client?: PlaybackClient;
   private media: PreparedMedia[] = [];
+  async still(index: number, seconds?: number) {
+    if (!this.mpv || (await this.mpv.buffering())) return;
+    const media = this.media[index];
+    if (media && (seconds === undefined || index === this.current))
+      return this.client?.previews?.still(media.item.id, media.source.id, seconds);
+  }
   private current = -1;
   private generation = 0;
   private lastSync = 0;
@@ -78,7 +95,7 @@ export class PlaybackManager extends EventEmitter {
       const prepared = [await client.prepare(items[0], intent)];
       if (generation !== this.generation) return;
       this.media = prepared;
-      this.state.queue = prepared.map((media) => ({ id: media.item.id, title: title(media) }));
+      this.state.queue = prepared.map(queueEntry);
       this.lastSync = 0;
       this.current = -1;
       this.positions.clear();
@@ -95,6 +112,7 @@ export class PlaybackManager extends EventEmitter {
         return;
       }
       const session = (this.player = this.createSession(player));
+      if (session instanceof PlayerSession) session.visualTheme = settings.visualTheme;
       session.on("diagnostic", (message: string) => this.emit("diagnostic", redact(message)));
       session.on("snapshot", (snapshot: PlayerSnapshot) => {
         if (generation === this.generation) this.onSnapshot(snapshot);
@@ -138,7 +156,7 @@ export class PlaybackManager extends EventEmitter {
             prepared.pop();
             throw error;
           }
-          this.state.queue = prepared.map((media) => ({ id: media.item.id, title: title(media) }));
+          this.state.queue = prepared.map(queueEntry);
           this.publish();
         } catch {
           if (generation !== this.generation) return;
@@ -169,6 +187,12 @@ export class PlaybackManager extends EventEmitter {
     if (changed) {
       this.reportStop();
       this.current = snapshot.index;
+      const previews = this.client?.previews;
+      const media = this.media[this.current];
+      if (previews)
+        void this.player?.mpv
+          ?.publishSegments(() => previews.segments(media.item.id))
+          .catch(() => {});
       this.report(this.media[this.current], "start", snapshot.position, snapshot.paused);
       this.lastSync = Date.now();
     }

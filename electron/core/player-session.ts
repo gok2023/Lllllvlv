@@ -67,6 +67,24 @@ export class PlayerSession extends EventEmitter {
   private vlcIds: number[] = [];
   private queuePending = false;
   private polling = false;
+  visualTheme?: import("../../src/shared/visual-themes").VisualThemeId;
+  private episodeIndex = 0;
+  private sendEpisode(media: PreparedMedia) {
+    if (this.player.kind !== "mpv") return;
+    const label = title(media);
+    const index = ++this.episodeIndex;
+    if (!label || label.includes("://") || label.includes("?") || label.length > 200) return;
+    void this.ipc
+      ?.command([
+        "script-message-to",
+        "cinema",
+        "episode",
+        String(index),
+        label,
+        String(Math.round((media.runTimeTicks ?? 0) / 1e7)),
+      ])
+      .catch(() => {});
+  }
   private focusedIndex = -1;
   private windowPid?: number;
   snapshot: PlayerSnapshot = { index: 0, position: 0, duration: 0, paused: false };
@@ -116,6 +134,18 @@ export class PlayerSession extends EventEmitter {
     this.modernLoadfile = !match || Number(match[1]) > 0 || Number(match[2]) >= 38;
     if (process.platform === "darwin" && this.player.kind === "mpv" && this.modernLoadfile)
       await ipc.command(["set_property", "focus-on", "all"]).catch(() => {});
+    if (this.player.kind === "mpv" && this.visualTheme) {
+      const accent = {
+        original: "eed39a",
+        slate: "aacbe8",
+        elysium: "eab783",
+        nightreign: "a6caeb",
+        "death-stranding": "7be1f4",
+      }[this.visualTheme];
+      if (accent)
+        void ipc.command(["script-message-to", "cinema", "accent", accent]).catch(() => {});
+    }
+    this.sendEpisode(first);
     // The first file can already be playing by the time IPC connects.
     this.mpv = new MpvPlayback(ipc);
     ipc.on("event", (event) => {
@@ -176,6 +206,7 @@ export class PlayerSession extends EventEmitter {
         ? ["loadfile", media.url, "append-play", -1, opts]
         : ["loadfile", media.url, "append-play", opts],
     );
+    this.sendEpisode(media);
   }
   async control(control: PlaybackControl): Promise<void> {
     if (control.action === "stop") {
