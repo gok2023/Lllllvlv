@@ -9,195 +9,305 @@
   fill: none;
   stroke-linejoin: round;
   stroke-linecap: round;
-  --growth-bank: #458887;
-  --growth-line: #f1dfb5;
-  --growth-echo: #9ad6ce;
-  --growth-mark: #ffe0a3;
-  --growth-core: 0.46;
-  --growth-wash: 0.4;
-  --growth-rim: 1.4px;
-  --growth-pose: rotate(-7deg) scale(0.72, 0.08);
+  --rim: #ffe5af;
+  --pigment: #63cabc;
+  --spot: #f5d78d;
+  --brush: 1.8px;
+  --pose: translateY(12%) rotate(-6deg) scale(0.8, 0.2);
+  --respond: signal-ripple;
 }
 .growth-art[data-edition="scroll"] {
-  --growth-bank: #586958;
-  --growth-line: #223d37;
-  --growth-echo: #4b6053;
-  --growth-mark: #a83825;
-  --growth-core: 0.8;
-  --growth-wash: 0.42;
-  --growth-rim: 2px;
-  --growth-pose: scale(0.08, 0.71);
+  --rim: #24473d;
+  --pigment: #4a6657;
+  --spot: #a73725;
+  --brush: 2.2px;
+  --pose: scale(0.15, 0.4);
+  --respond: signal-seal;
 }
 .growth-art[data-edition="premiere"] {
-  --growth-bank: #f2492d;
-  --growth-line: #ffce79;
-  --growth-echo: #ffeabe;
-  --growth-mark: #ffbf4d;
-  --growth-core: 0.56;
-  --growth-wash: 0.69;
-  --growth-rim: 2.4px;
-  --growth-pose: skewX(-28deg) scale(0.47, 1);
+  --rim: #ffda8d;
+  --pigment: #f3482b;
+  --spot: #ffbf4d;
+  --brush: 3px;
+  --pose: skewX(-28deg) scale(0.47, 1);
+  --respond: signal-register;
   stroke-linecap: butt;
   stroke-linejoin: bevel;
 }
 .growth-art[data-edition="bloom"] {
-  --growth-bank: #5e8066;
-  --growth-line: #244e42;
-  --growth-echo: #c7ca8f;
-  --growth-mark: #73518b;
-  --growth-core: 0.61;
-  --growth-wash: 0.78;
-  --growth-pose: scale(0.06, 0.15);
+  --rim: #304f49;
+  --pigment: #527851;
+  --spot: #705084;
+  --brush: 2.4px;
+  --pose: scale(0.06, 0.1);
+  --respond: signal-flower;
 }
 .growth-art[data-edition="court"] {
-  --growth-bank: #28958f;
-  --growth-line: #f4d297;
-  --growth-echo: #77cdb9;
-  --growth-mark: #ffda90;
-  --growth-core: 0.49;
-  --growth-wash: 0.52;
-  --growth-pose: scale(0.24);
+  --rim: #f4d297;
+  --pigment: #2b958a;
+  --spot: #ffda90;
+  --pose: rotate(-30deg) scale(0.2);
+  --respond: signal-tile;
   stroke-linejoin: miter;
 }
 .growth-art[data-edition="paper"] {
-  --growth-bank: #b9bab1;
-  --growth-line: #252824;
-  --growth-echo: #6f776b;
-  --growth-mark: #121612;
-  --growth-core: 0.45;
-  --growth-wash: 0.89;
-  --growth-rim: 0.9px;
-  --growth-pose: none;
+  --rim: #36413c;
+  --pigment: #97a396;
+  --spot: #121612;
+  --brush: 0.85px;
+  --pose: none;
+  --respond: growth-draw;
 }
-.growth-art .growth-orbit {
-  stroke: var(--growth-line);
-  stroke-opacity: 0.68;
+.motif-drawing {
+  opacity: calc(0.32 + var(--wash-in) * 0.45);
+}
+.motif-round {
+  transform: scaleX(var(--round));
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.motif-moon {
+  translate: 0 calc(54px * (1 - var(--wash-in)));
+}
+.motif-reflection {
+  transform-origin: center;
+  transform-box: fill-box;
+  scale: calc(0.52 + var(--wash-in) * 0.48) 1;
+}
+.growth-art[data-edition="night"] .motif-detail {
+  translate: calc(-14px * (1 - var(--step))) calc(25px * (1 - var(--step)));
+  opacity: var(--step);
+}
+.motif-flag {
+  transform-box: fill-box;
+  transform-origin: right center;
+}
+.motif-skiff {
+  translate: calc(184px * (1 - var(--wash-in))) 0;
+}
+.motif-mist {
+  translate: calc(-146px * (1 - var(--wash-in))) 0;
+  opacity: calc(0.48 + var(--wash-in) * 0.52);
+}
+.motif-detail {
+  --step: clamp(0, (var(--wash-in) - var(--start)) * 3.4, 1);
+  opacity: calc(0.22 + var(--step) * 0.78);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.growth-art[data-edition="scroll"] .motif-detail {
+  clip-path: inset(-8% -4% -8% calc(100% - 104% * var(--step)));
+}
+.growth-art[data-edition="premiere"] .motif-detail {
+  translate: calc(30px * (1 - var(--step))) calc(9px * (var(--step) - 1));
+}
+.growth-art[data-edition="bloom"] .motif-detail {
+  transform-origin: 50% 66%;
+  scale: calc(0.52 + var(--step) * 0.48);
+  rotate: calc(18deg * (var(--step) - 1));
+}
+.growth-art[data-edition="bloom"] .iris-petals .motif-detail {
+  transform-box: view-box;
+  transform-origin: 500px 306px;
+}
+.growth-art[data-edition="bloom"][data-overview="true"] .motif-stroke {
+  opacity: 0.38;
+}
+.growth-art[data-edition="court"] .motif-detail {
+  scale: calc(0.72 + var(--step) * 0.28);
+  rotate: calc(30deg * (var(--step) - 1));
+}
+.growth-art:is([data-edition="premiere"], [data-edition="bloom"], [data-edition="court"])
+  .motif-drawing {
+  opacity: calc(0.22 + var(--wash-in) * 0.39);
+}
+.motif-guide,
+.motif-stroke {
+  stroke: var(--rim);
+  vector-effect: non-scaling-stroke;
+}
+.motif-guide {
   stroke-width: 1px;
+  opacity: 0.31;
 }
-.growth-art .growth-pilot {
-  fill: var(--growth-mark);
+.motif-stroke {
+  stroke-width: var(--brush);
+  opacity: 0.89;
 }
-.growth-art .growth-traces {
-  fill: var(--growth-mark);
-  opacity: 0.56;
+.growth-art[data-edition="paper"] .motif-guide {
+  stroke: none;
 }
-.growth-art[data-edition="scroll"] .growth-traces,
-.growth-art[data-edition="bloom"] .growth-traces {
-  fill: var(--growth-line);
+.growth-art[data-edition="paper"] .motif-stroke {
+  opacity: 0.44;
 }
-.growth-art .growth-wash {
-  fill: var(--growth-bank);
-  fill-opacity: var(--growth-wash);
+.growth-art[data-edition="scroll"] .motif-guide {
+  stroke-width: 7px;
+  opacity: 0.15;
 }
-.growth-art .growth-bank {
-  stroke: var(--growth-bank);
-  stroke-width: calc(var(--growth-weight) * 1.76);
-  stroke-opacity: 0.72;
+.growth-ornament,
+.growth-branch {
+  fill: var(--pigment);
+  fill-opacity: 0.57;
+  stroke: var(--rim);
+  stroke-width: var(--brush);
 }
-.growth-art[data-edition="paper"] .growth-bank {
-  stroke: var(--stock);
+.growth-art[data-edition="night"] .growth-branch,
+.growth-art[data-edition="paper"] .growth-branch {
+  fill: none;
 }
-.growth-art .growth-line,
-.growth-art .growth-tip {
-  stroke: var(--growth-line);
-  stroke-width: calc(var(--growth-weight) * var(--growth-core));
-}
-.growth-art .growth-tip {
-  display: none;
-}
-.growth-art .growth-echo {
-  stroke: var(--growth-echo);
-  stroke-width: var(--growth-rim);
-  stroke-opacity: 0.81;
-}
-.growth-art .growth-crown .growth-echo {
-  stroke-width: calc(1.3 * var(--growth-rim));
-}
-.growth-art .growth-root path {
-  fill: var(--growth-mark);
+.growth-mark {
+  fill: var(--spot);
   stroke: var(--stock);
   stroke-width: 2.6px;
   paint-order: stroke fill;
 }
-
+.growth-signal {
+  stroke: var(--spot);
+  stroke-width: 1.5px;
+  opacity: 0.85;
+}
+.growth-art[data-edition="paper"] .growth-signal {
+  stroke-dasharray: 1;
+}
 @media (prefers-reduced-motion: no-preference) {
   .growth-art[data-instant="false"] {
-    --growth-glide: var(--glide, cubic-bezier(0.26, 0.04, 0.16, 1));
-    --growth-move: var(--shift, 720ms) var(--growth-glide);
+    --move: var(--shift, 720ms) var(--glide);
   }
-  .growth-art[data-overview="true"][data-instant="false"] {
-    --growth-move: var(--settle, 1.05s) var(--growth-glide);
+  .growth-art[data-instant="false"][data-overview="true"] {
+    --move: var(--settle, 1.05s) var(--glide);
   }
-  .growth-art[data-instant="false"] .growth-stem path {
+  .growth-art[data-instant="false"] .motif-round {
     transition:
-      d var(--growth-move),
-      stroke-width var(--growth-move);
+      transform var(--move),
+      translate var(--move);
   }
-  .growth-art[data-instant="false"] .growth-root {
-    transition: transform var(--growth-move);
+  .growth-art[data-instant="false"]
+    :is(.motif-detail, .motif-mist, .motif-skiff, .motif-reflection) {
+    transition:
+      opacity var(--move),
+      scale var(--move),
+      rotate var(--move),
+      translate var(--move),
+      clip-path var(--move);
   }
-  .growth-art[data-instant="false"] [data-current="true"] .growth-stem {
-    --draw: 430ms;
+  .growth-art[data-instant="false"] .motif-drawing {
+    transition: opacity var(--move);
   }
-  .growth-art[data-instant="false"] [data-current="true"] .growth-stem[data-fork="true"] {
-    --draw: min(540ms, var(--duration, 500ms));
+  .growth-art[data-instant="false"] .growth-canvas {
+    transition: transform var(--move);
   }
-  .growth-art[data-instant="false"] [data-current="true"] .growth-stem path {
+  .growth-art .growth-canvas {
+    animation: wr-fade 420ms ease-out;
+  }
+  .growth-art[data-instant="true"] .growth-canvas {
+    animation-duration: 0s;
+  }
+  .growth-art[data-instant="false"] .motif-stroke {
+    transition: stroke-dashoffset var(--move);
+  }
+  .growth-art[data-transfer="true"] .growth-target {
+    --wait: calc(var(--land) * 0.32);
+    animation: wr-fade 160ms ease-out var(--wait) backwards;
+  }
+  .growth-arrival {
+    animation: receive-cover var(--land) ease-in both;
+  }
+  .growth-art[data-instant="false"] .growth-signal {
+    animation: var(--respond) var(--duration) var(--glide) var(--wait, 90ms) backwards;
+  }
+  .growth-art[data-instant="false"] .growth-branch {
     stroke-dasharray: 1;
-    animation: growth-flow var(--draw) var(--growth-glide) var(--growth-start) backwards;
+    animation: growth-draw var(--duration) var(--glide) var(--lag) backwards;
   }
-  .growth-art[data-instant="false"] [data-current="true"] .growth-stem .growth-tip {
-    display: block;
-    stroke: var(--growth-mark);
-    stroke-width: calc(var(--growth-weight) * 1.8);
-    stroke-dasharray: 0.04 1;
-    stroke-dashoffset: -1;
-    animation-name: growth-tip;
+  .growth-art[data-instant="false"] .growth-ornament {
+    animation: growth-open var(--duration) var(--glide) 100ms backwards;
   }
-  .growth-art[data-instant="false"] [data-current="true"] .growth-stem .growth-wash {
-    animation-name: growth-ink;
-  }
-  .growth-art[data-instant="false"] .growth-crown {
-    transform-origin: 0 0;
-    animation: growth-open var(--duration, 540ms) var(--growth-glide) 220ms backwards;
-  }
-  .growth-art[data-instant="false"] .growth-root[data-current="true"] path {
-    --growth-pose: scale(0.36);
-    animation: growth-open 280ms ease-out 130ms backwards;
+  .growth-art[data-instant="false"][data-overview="true"] .motif-flag {
+    animation: sail-breeze var(--settle, 1s) ease-out;
   }
 }
-@keyframes growth-flow {
+@keyframes sail-breeze {
+  36% {
+    transform: skewY(5deg) scaleX(0.95);
+  }
+  71% {
+    transform: skewY(-2deg);
+  }
+}
+@keyframes receive-cover {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes growth-draw {
   from {
     stroke-dashoffset: 1;
+    fill-opacity: 0;
   }
   to {
     stroke-dashoffset: 0;
   }
 }
-@keyframes growth-tip {
+@keyframes signal-ripple {
   from {
-    stroke-dashoffset: 0.04;
+    transform: scale(0.2, 0.5);
+    opacity: 0;
   }
-  to {
-    stroke-dashoffset: -1;
+  82% {
+    transform: scale(1.16, 1.12);
+  }
+}
+@keyframes signal-seal {
+  from {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+  44% {
+    transform: scale(0.92);
+    stroke-width: 5px;
+  }
+}
+@keyframes signal-register {
+  from {
+    transform: translate(24px, -6px);
+    stroke: #e74221;
+  }
+  51% {
+    transform: translate(-6px, 2px);
+    stroke-width: 5px;
+  }
+}
+@keyframes signal-flower {
+  from {
+    transform: rotate(-27deg) scale(0.16);
+    opacity: 0;
+  }
+  75% {
+    transform: rotate(5deg) scale(1.14);
+  }
+}
+@keyframes signal-tile {
+  from {
+    transform: rotate(-60deg) scale(0.5);
+    opacity: 0;
+  }
+  70% {
+    transform: rotate(0deg) scale(1.1);
+    stroke-width: 4px;
   }
 }
 @keyframes growth-open {
   from {
     opacity: 0;
-    transform: var(--growth-pose);
+    transform: var(--pose);
   }
   to {
     opacity: 1;
-    transform: scale(1);
-  }
-}
-@keyframes growth-ink {
-  0%,
-  24% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
+    transform: none;
   }
 }

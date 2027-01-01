@@ -1,4 +1,4 @@
-// The statistics frame sends only a presentation of the current range and filters.
+// Recap can change dates locally. Other filters already apply to every scene.
 // No tokens, raw records, paths, devices or user IDs cross this boundary.
 export interface WatchScene {
   key: string;
@@ -18,7 +18,11 @@ export interface WatchScene {
 
 export interface WatchRecapData {
   scope?: string;
+  // Initial interval from the statistics page, in local calendar time [from, until).
   period: string;
+  from?: number;
+  until: number;
+  filter?: string;
   year?: number;
   daySelected: boolean;
   scenes: WatchScene[];

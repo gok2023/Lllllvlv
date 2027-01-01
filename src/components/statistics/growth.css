@@ -51,31 +51,61 @@
     font-size: 12px;
   }
 }
-/* Soften only the parts of the painting underneath the dates. */
+.watch-recap .recap-motif {
+  padding: 7px 9px;
+  color: var(--accent-ink);
+  border: 1px solid var(--hairline);
+}
+.recap-motif span {
+  color: var(--soft-ink);
+  padding-inline-end: 7px;
+  border-inline-end: 1px solid var(--hairline);
+}
+@media (max-width: 1100px) {
+  .recap-motif span {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .watch-recap .recap-motif {
+    font-size: 12px;
+    padding: 6px 5px;
+    gap: 4px;
+  }
+  .watch-recap .recap-editions button {
+    padding-inline: 4px;
+  }
+}
+/* Keep the museum canvas visible around a much quieter drawing surface. */
+.watch-recap[data-growth="true"] .recap-orb {
+  display: none;
+}
 .watch-recap[data-growth="true"] .wall-board {
   --ground: var(--stock);
   background:
-    linear-gradient(to top, color-mix(in srgb, var(--ground) 92%, transparent), transparent 36%),
-    linear-gradient(90deg, color-mix(in srgb, var(--ground) 33%, transparent) 39%, transparent 76%);
+    linear-gradient(to top, color-mix(in srgb, var(--ground) 92%, transparent), transparent 34%),
+    linear-gradient(90deg, color-mix(in srgb, var(--ground) 64%, transparent) 52%, transparent 96%);
   color: var(--scene-color);
 }
 .watch-recap[data-growth="true"][data-edition="scroll"] .wall-board {
-  background: linear-gradient(to top, #f3ebddfa, #f3ebdd33 47%);
+  background:
+    linear-gradient(to top, #f3ebddfa, #f3ebdd33 43%),
+    linear-gradient(-90deg, #f3ebdd96 58%, transparent);
 }
-.watch-recap[data-growth="true"] .recap-panorama[data-complete="true"] .wall-board {
-  background: color-mix(in srgb, var(--stock) 38%, transparent);
+.watch-recap[data-growth="true"] .recap-panorama[data-overview="true"] .wall-board {
+  background: color-mix(in srgb, var(--stock) 69%, transparent);
 }
 .watch-recap .growth-date {
   position: absolute;
   top: 0;
   left: 0;
   translate: -50% 0;
-  margin-top: 7px;
+  margin-top: 1px;
   align-items: center;
   border-radius: 3px;
-  gap: 4px;
-  padding: 2px 5px;
-  font: 600 clamp(11px, 0.99cqw, 16px)/1.36 var(--reading);
+  gap: 3px;
+  padding: 2px 3px;
+  font: 600 clamp(11px, 0.92cqw, 13px)/1.25 var(--reading);
   color: var(--ink);
   background-color: color-mix(in srgb, var(--stock) 75%, transparent);
   font-variant-numeric: tabular-nums;
@@ -84,12 +114,39 @@
 .growth-date::after {
   content: "";
   position: absolute;
-  inset: -12px 0 0;
+  inset: -3px 0;
 }
 .growth-date b {
   font-size: 0.92em;
   color: var(--accent-ink);
   font-weight: 600;
+}
+.watch-recap[data-edition="night"] .growth-date[data-active="false"] {
+  border-radius: 12px;
+  box-shadow: 0 3px 7px #07192633;
+}
+.watch-recap[data-edition="scroll"] .growth-date[data-active="false"] {
+  border-radius: 1px;
+  box-shadow: inset -2px 0 var(--accent-ink);
+  padding-inline-end: 5px;
+}
+.watch-recap[data-edition="premiere"] .growth-date[data-active="false"] {
+  font-weight: 800;
+  font-style: italic;
+  border-radius: 0;
+  box-shadow: -2px 1px #e43c22;
+}
+.watch-recap[data-edition="bloom"] .growth-date[data-active="false"] {
+  border-radius: 9px 1px;
+  box-shadow: inset 0 -1px #71598966;
+}
+.watch-recap[data-edition="court"] .growth-date[data-active="false"] {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px #e8c9875c;
+}
+.watch-recap[data-edition="paper"] .growth-date[data-active="false"] {
+  font-weight: 500;
+  letter-spacing: 0.04em;
 }
 .watch-recap
   .growth-date:not([data-active="true"]):is(
@@ -101,15 +158,15 @@
   background-color: var(--ink);
   z-index: 4;
 }
-.growth-date[data-matched="true"] b {
+.growth-date:is(:hover, :focus-visible, [data-matched="true"]) b {
   color: currentColor;
 }
 .watch-recap .growth-date[data-active="true"] {
-  max-width: 44%;
+  max-width: 36%;
   width: max-content;
   margin-top: 13px;
   padding: 1px 7px 4px;
-  gap: clamp(11px, 1.5cqw, 28px);
+  gap: clamp(8px, 1cqw, 21px);
   text-align: start;
   background-color: transparent;
   font: 500 clamp(11px, min(1.1cqw, 2.36cqh), 17px)/1.4 var(--reading);
@@ -145,7 +202,7 @@
   font-size: 0.95em;
 }
 .growth-stamp time {
-  font: 400 clamp(32px, min(5.3cqw, 10cqh), 102px)/1 var(--display);
+  font: 400 clamp(30px, min(4.6cqw, 9cqh), 92px)/1 var(--display);
   font-variant-numeric: lining-nums tabular-nums;
   letter-spacing: -0.055em;
   color: var(--scene-color);
@@ -153,7 +210,7 @@
 .growth-title {
   min-width: 0;
   border-inline-start: 1px solid color-mix(in srgb, currentColor 32%, transparent);
-  padding-inline-start: clamp(10px, 1.35cqw, 26px);
+  padding-inline-start: clamp(8px, 1cqw, 20px);
   align-items: flex-start;
 }
 .growth-title strong,
@@ -215,7 +272,7 @@
   stroke-width: 2px;
 }
 .watch-recap .growth-cover[data-small="true"]:is(:hover, :focus-visible) .wall-face {
-  scale: 1.3;
+  scale: 1.22;
   transform-origin: var(--origin);
 }
 .watch-recap .growth-cover[data-matched="true"] .wall-face {
@@ -260,16 +317,98 @@
 .watch-recap[data-quick="true"] .recap-panorama[data-complete="false"] {
   --duration: 430ms;
   --shift: 465ms;
+  --settle: 640ms;
+}
+.growth-fold {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 120px;
+  height: 180px;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+}
+.growth-field .wall-face img {
+  animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .recap-panorama[data-turning="true"] .growth-field {
+    animation: growth-page var(--page-hold) ease-in forwards;
+  }
+  .recap-panorama[data-instant="false"] .growth-cover .wall-face img {
+    transition: opacity 340ms ease-out;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  .watch-recap button.growth-cover {
+    animation: none;
+  }
   .watch-recap .growth-date {
     transition: transform var(--shift, 720ms) var(--glide);
   }
-  .watch-recap .recap-panorama[data-complete="true"] :is(.growth-date, button.growth-cover) {
+  .watch-recap .recap-panorama[data-overview="true"] :is(.growth-date, button.growth-cover) {
     transition: transform var(--settle, 1.05s) var(--glide);
   }
-  .watch-recap .recap-panorama[data-complete="true"] button.growth-cover {
-    animation-delay: var(--delay, 0ms);
+  /* Layout translates and scales the original button. The individual translate
+     adds the curve of this short trip without replacing the layout transform. */
+  .recap-panorama {
+    --land: var(--shift, 720ms);
+  }
+  .recap-panorama[data-overview="true"] {
+    --land: var(--settle, 1.05s);
+  }
+  .growth-fold {
+    animation:
+      land-fold var(--land) var(--glide) both,
+      var(--flight) var(--land) ease-in-out;
+  }
+  .watch-recap[data-edition="paper"] .growth-fold {
+    animation-name: land-fold;
+  }
+  .growth-fold .wall-face {
+    animation: gather-covers calc(var(--land) * 0.44) var(--glide) backwards;
+  }
+  .watch-recap .growth-cover[data-landing="true"][data-label="false"] {
+    z-index: 2;
+    animation: var(--flight) var(--land) ease-in-out;
+  }
+  .watch-recap .growth-cover[data-landing="true"][data-label="true"],
+  .watch-recap .growth-date[data-landing="true"] {
+    animation: land-stamp var(--land) ease-out;
+  }
+  .watch-recap[data-edition="night"] {
+    --flight: land-tide;
+  }
+  .watch-recap[data-edition="scroll"] {
+    --flight: land-ink;
+  }
+  .watch-recap[data-edition="premiere"] {
+    --flight: land-print;
+  }
+  .watch-recap[data-edition="bloom"] {
+    --flight: land-petal;
+  }
+  .watch-recap[data-edition="court"] {
+    --flight: land-tile;
+  }
+  .watch-recap[data-edition="paper"] {
+    --flight: land-fog;
+  }
+  .watch-recap .growth-cover[data-landing="true"][data-label="false"] .wall-face {
+    animation: var(--touch, none) var(--land) ease-out;
+  }
+  .watch-recap[data-edition="scroll"] {
+    --touch: land-wash;
+  }
+  .watch-recap[data-edition="premiere"] {
+    --touch: land-align;
+  }
+  .watch-recap[data-edition="bloom"] {
+    --touch: land-turn;
+  }
+  .watch-recap[data-edition="court"] {
+    --touch: land-glaze;
   }
   .growth-reprise {
     animation: wr-fade 0.14s ease-out;
@@ -281,8 +420,134 @@
     animation: none;
   }
 }
+@keyframes growth-page {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.56;
+  }
+}
+@keyframes gather-covers {
+  from {
+    transform: var(--offset);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes land-fold {
+  from {
+    transform: var(--from);
+    opacity: 1;
+  }
+  46% {
+    opacity: 0.54;
+  }
+  85% {
+    opacity: 0;
+  }
+  to {
+    transform: var(--to);
+    opacity: 0;
+  }
+}
+@keyframes land-stamp {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes land-tide {
+  28% {
+    translate: 0 -6cqh;
+  }
+  72% {
+    translate: 0 1.3cqh;
+  }
+}
+@keyframes land-ink {
+  48% {
+    translate: 2.2cqw 1.2cqh;
+  }
+}
+@keyframes land-print {
+  22% {
+    translate: -3.5cqw -4cqh;
+  }
+  79% {
+    translate: 5px 1px;
+  }
+}
+@keyframes land-petal {
+  39% {
+    translate: 1cqw -7cqh;
+  }
+  80% {
+    translate: -0.7cqw -1.6cqh;
+  }
+}
+@keyframes land-tile {
+  42% {
+    translate: -2.2cqw 0;
+  }
+  74% {
+    translate: 0 -1.8cqh;
+  }
+}
+@keyframes land-fog {
+  43% {
+    opacity: 0.5;
+  }
+}
+@keyframes land-wash {
+  52% {
+    opacity: 0.72;
+  }
+  80% {
+    box-shadow: 0 0 16px 6px #46574666;
+  }
+}
+@keyframes land-align {
+  52% {
+    box-shadow:
+      21px 1px #d5381e,
+      -14px -6px #f2ba48;
+  }
+  90% {
+    box-shadow:
+      2px 0 #d5381e,
+      -1px 0 #f2ba48;
+  }
+}
+@keyframes land-turn {
+  46% {
+    rotate: var(--growth, -16deg);
+  }
+  83% {
+    rotate: 2deg;
+  }
+}
+@keyframes land-glaze {
+  38% {
+    rotate: -18deg;
+  }
+  76% {
+    rotate: 0deg;
+    box-shadow:
+      0 0 0 4px #efd192,
+      0 0 0 11px #23867d;
+  }
+}
 @container (max-width: 980px) {
+  .watch-recap .growth-stamp {
+    font-size: 10px;
+  }
   .watch-recap .growth-date[data-active="true"] {
-    max-width: 46%;
+    padding-inline: 0;
   }
 }

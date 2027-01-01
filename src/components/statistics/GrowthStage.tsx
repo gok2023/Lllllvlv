@@ -2,7 +2,7 @@ import { memo, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import { CoverFace } from "./CoverFace";
 import type { Panorama } from "./composition";
-import type { GrowthCard, GrowthPlan } from "./growth";
+import type { GrowthCard, GrowthNode, GrowthPlan } from "./growth";
 import { GrowthArt } from "./GrowthArt";
 import { YearDial } from "./YearDial";
 import {
@@ -35,6 +35,46 @@ interface Props {
 // A poster resolving or a tooltip moving must not redraw the stems.
 const Stems = memo(GrowthArt);
 
+type Foreground = {
+  node: GrowthNode;
+  posters: Props["posters"];
+  timeline: Panorama;
+};
+
+// The smaller group can have fewer places than the foreground. Keep a single
+// snapshot of the departing day until its extra jackets have folded together.
+// These copies never participate in focus order, hit testing or poster requests.
+function useLanding(
+  plan: GrowthPlan,
+  timeline: Panorama,
+  posters: Props["posters"],
+  instant: boolean,
+) {
+  const node = plan.nodes.at(-1)!;
+  const [from, remember] = useState<Foreground>({ node, timeline, posters });
+  const [flight, setFlight] = useState<{ from: Foreground; to: GrowthNode }>();
+  if (node !== from.node) {
+    const to =
+      !instant &&
+      from.node.active &&
+      from.timeline === timeline &&
+      plan.nodes.find((n) => !n.active && n.id === from.node.id);
+    setFlight(to ? { from, to } : undefined);
+    remember({ node, timeline, posters });
+  } else if (
+    node.active &&
+    posters !== from.posters &&
+    node.cards.some((c) => posters.get(c.entry.work) !== from.posters.get(c.entry.work))
+  ) {
+    // A thumbnail can arrive after the day has begun.
+    remember({ node, timeline, posters });
+  }
+  return {
+    flight: !instant && from.node === node ? flight : undefined,
+    landed: () => setFlight(undefined),
+  };
+}
+
 function moveFocus(
   e: KeyboardEvent<HTMLButtonElement>,
   index: number,
@@ -52,15 +92,32 @@ function moveFocus(
     [next]?.focus({ preventScroll: true });
 }
 
-function pose(c: GrowthCard, order: number, active: boolean, overview: boolean) {
+function jacket(c: GrowthCard) {
+  const scale = Math.min(c.w / 120, c.h / 180);
+  return `translate3d(${c.x - 60}px,${c.y - 90}px,0) rotate(${c.tilt}deg) scale(${scale})`;
+}
+
+// Follow the retained card's own trajectory. Extra covers start at their old
+// screen positions and close the gap early, without squashing any lettering.
+function fold(c: GrowthCard, anchor: GrowthCard, dest: GrowthCard) {
+  return {
+    "--from": jacket(anchor),
+    "--to": jacket(dest),
+    "--offset":
+      c === anchor
+        ? "none"
+        : `scale(${120 / anchor.w}) rotate(${-anchor.tilt}deg) translate(${c.x - anchor.x}px,${c.y - anchor.y}px) rotate(${c.tilt}deg) scale(${c.w / 120})`,
+  } as CSSProperties;
+}
+
+function pose(c: GrowthCard, order: number) {
   return {
     width: c.label ? c.w : undefined,
     height: c.label ? c.h : undefined,
     transform: c.label
       ? `translate3d(${Math.round(c.x - c.w / 2)}px,${Math.round(c.y - c.h / 2)}px,0)`
-      : `translate3d(${c.x - 60}px,${c.y - 90}px,0) rotate(${c.tilt}deg) scale(${c.w / 120})`,
-    "--delay":
-      (active ? 125 + Math.min(order * 54, 200) : overview ? Math.min(order * 5, 290) : 0) + "ms",
+      : jacket(c),
+    "--delay": 125 + Math.min(order * 54, 200) + "ms",
     "--origin": c.y < c.h * 0.79 ? "50% 0%" : "50% 52%",
   } as CSSProperties;
 }
@@ -82,13 +139,14 @@ export function GrowthStage({
   inspect,
   refocus,
 }: Props) {
-  const { nodes, overview, field: size, month, dialWidth, header } = plan;
+  const { nodes, field: size, month, dialWidth, header } = plan;
   const mirror = edition === "scroll";
   const left = mirror ? 0 : dialWidth;
   const [tab, setTab] = useState<string>();
   const [hoverDay, setHoverDay] = useState<number>();
   const [tabDay, setTabDay] = useState<number>();
   const { days, titles } = timeline;
+  const { flight, landed } = useLanding(plan, timeline, posters, instant);
   const acrossYears = timeline.first.year !== timeline.last.year;
   const cards = nodes.flatMap((n) => n.cards);
   const current = nodes.find((n) => n.index === plan.selected) ?? nodes[0];
@@ -134,14 +192,7 @@ export function GrowthStage({
         </>
       )}
       <div className="growth-field" style={{ left, top: header, width: size.w, height: size.h }}>
-        <Stems
-          width={size.w}
-          height={size.h}
-          nodes={nodes}
-          overview={overview}
-          edition={edition}
-          instant={instant}
-        />
+        <Stems plan={plan} edition={edition} instant={instant} arriving={flight?.to} />
         {echoes.length > 1 && (
           <svg className="growth-reprise" aria-hidden="true">
             <polyline points={echoes.map((n) => n.x + "," + n.y).join(" ")} />
@@ -159,7 +210,7 @@ export function GrowthStage({
             const related = !!hot && hot.entry.work === entry.work;
             return (
               <button
-                key={c.key}
+                key={(c.label ? "slip:" : "card:") + c.key}
                 className="wall-cover growth-cover"
                 ref={refocus}
                 data-return={"stamp-" + c.key}
@@ -168,10 +219,11 @@ export function GrowthStage({
                   moveFocus(e, index, cards.length, mirror ? -1 : 1, ".growth-cover")
                 }
                 data-current={n.active}
+                data-landing={n === flight?.to}
                 data-matched={related || (!hot && n.id === marked)}
                 data-small={!n.active}
                 data-label={!!c.label}
-                style={pose(c, n.active ? i : index, n.active, overview)}
+                style={pose(c, i)}
                 aria-label={caption}
                 onPointerEnter={() => {
                   if (!playing) setFocus(c.key);
@@ -207,6 +259,28 @@ export function GrowthStage({
           }),
         )}
 
+        {flight?.from.node.cards.map((c, i) => {
+          const slots = flight.to.cards;
+          const slot = Math.min(i, slots.length - 1);
+          const dest = slots[slot];
+          if (!dest.label && i < slots.length) return null;
+          return (
+            <span
+              className="growth-fold"
+              key={c.key}
+              aria-hidden="true"
+              style={fold(c, flight.from.node.cards[slot], dest)}
+            >
+              <CoverFace
+                cover={titles.get(c.entry.work)!}
+                entry={c.entry}
+                image={showPosters ? flight.from.posters.get(c.entry.work) : null}
+                visits={0}
+              />
+            </span>
+          );
+        })}
+
         {nodes.map((n, i) => {
           const d = days[n.index];
           const m = d.first;
@@ -224,6 +298,8 @@ export function GrowthStage({
               ref={refocus}
               className="growth-date"
               data-active={n.active}
+              data-landing={n === flight?.to}
+              onAnimationEnd={n === flight?.to ? landed : undefined}
               data-return={"date-" + m.day}
               data-matched={n.id === marked || echoes.includes(n)}
               aria-label={cue}

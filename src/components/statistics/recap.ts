@@ -1,12 +1,12 @@
-import type { WatchScene } from "../../shared/watch-recap";
+import type { WatchRecapData, WatchScene } from "../../shared/watch-recap";
 
 export const editions = [
-  { id: "night", name: "夜航", cue: "海报沿潮线升起，月牙记下每个观影日" },
-  { id: "scroll", name: "长卷", cue: "从右向左展卷，在米友仁的云山间以朱印记日" },
-  { id: "premiere", name: "首映", cue: "洛特雷克的剧场海报，沿舞步的斜线套印" },
-  { id: "bloom", name: "花信", cue: "枝叶从日期分出，海报在鸢尾花间舒展" },
-  { id: "court", name: "星庭", cue: "沿星砖连起日期，海报从中心向外镶嵌" },
-  { id: "paper", name: "留白", cue: "白鹭身边一笔细墨，留出安静的间隔" },
+  { id: "night", name: "夜航", cue: "海报随月光浮起，沿船帆或浪尖落下" },
+  { id: "scroll", name: "长卷", cue: "从右向左展卷，在云山和拱桥间落印" },
+  { id: "premiere", name: "首映", cue: "沿裙摆和舞步的斜线，分色套印" },
+  { id: "bloom", name: "花信", cue: "沿花茎分枝，渐次开成鸢尾和瓶花" },
+  { id: "court", name: "星庭", cue: "嵌入六角砖，拼出单星和连星" },
+  { id: "paper", name: "留白", cue: "雾色渐隐，留出白鹭的翼展与倒影" },
 ] as const;
 export type Edition = (typeof editions)[number]["id"];
 export type Axis = "panorama" | "calendar" | "day" | "clock" | "echo";
@@ -85,8 +85,63 @@ function byDay<T>(all: Moment[], identify: (m: Moment) => T) {
   return next;
 }
 
-export function arrange(scenes: WatchScene[]) {
-  const date = scenes.map(moment).sort((a, b) => a.at - b.at);
+export interface RecapPeriod {
+  id: string;
+  label: string;
+  year?: number;
+  month?: number;
+  days: number;
+  first: number;
+  end: number;
+  until: number;
+}
+
+// All dates in one period are contiguous. Keep offsets, not a copy of the
+// archive per month. Calendar boundaries use local midnight, including DST.
+export function recapPeriods(data: WatchRecapData) {
+  const dates = data.scenes.map(moment).sort((a, b) => a.at - b.at);
+  const periods = new Map<string, RecapPeriod>();
+  const years: number[] = [];
+  function include(i: number, id: string, year?: number, month?: number) {
+    let period = periods.get(id);
+    if (!period) {
+      let label = id === "all" ? "全部记录" : data.period;
+      let until = data.until;
+      if (year !== undefined) {
+        if (month === undefined) years.push(year);
+        label = year + " 年" + (month === undefined ? "" : " " + (month + 1) + " 月");
+        until = +new Date(year, (month ?? 11) + 1, 1);
+      }
+      // A focused day on the statistics page can end before the archive does.
+      if (id === "all") until = Infinity;
+      period = { id, label, year, month, days: 0, first: i, end: i, until };
+      periods.set(id, period);
+    }
+    if (dates[i - 1]?.day !== dates[i].day || i === period.first) period.days++;
+    period.end = i + 1;
+  }
+  const { year: initialYear, from, until } = data;
+  const initialId =
+    initialYear !== undefined ? String(initialYear) : from === undefined ? "all" : "page";
+  dates.forEach(({ at, year, month }, i) => {
+    include(i, "all");
+    include(i, String(year), year);
+    include(i, year + "/" + month, year, month);
+    if (initialYear === undefined && from !== undefined && at >= from && at < until)
+      include(i, "page");
+  });
+  const all = periods.get("all")!;
+  return { dates, periods, years, all, initial: periods.get(initialId) };
+}
+export type RecapPeriods = ReturnType<typeof recapPeriods>;
+
+export function arrange(dates: Moment[], period: RecapPeriod) {
+  // Clip the duration at the end, never invent a start at the beginning.
+  const date = dates
+    .slice(period.first, period.end)
+    .map((m) =>
+      m.at + m.seconds * 1000 > period.until ? { ...m, seconds: (period.until - m.at) / 1000 } : m,
+    );
   const clock = [...date].sort((a, b) => a.minute - b.minute || a.at - b.at);
   const sameMinute = byDay(date, (m) => m.minute);
   const anotherDay = byDay(date, (m) => m.work);

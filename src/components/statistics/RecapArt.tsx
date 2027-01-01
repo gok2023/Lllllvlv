@@ -47,7 +47,7 @@ function Night() {
       </g>
       <g fill="#e3cc99">
         <path d="M79 82l2 10 10 2-10 2-2 10-2-10-10-2 10-2ZM597 146l1.5 7 7 1.5-7 1.5-1.5 7-1.5-7-7-1.5 7-1.5Z" />
-        <circle cx="1158" cy="112" r="16" />
+        <circle className="recap-orb" cx="1158" cy="112" r="16" />
       </g>
       <path
         d="M0 497L155 503 269 495 403 507 602 502 791 496 893 503 1128 485 1280 463V600H0Z"
@@ -92,7 +92,7 @@ function Scroll() {
           <stop offset="1" stopColor="#a6b5a4" stopOpacity=".01" />
         </linearGradient>
       </defs>
-      <circle cx="1130" cy="111" r="43" fill="#aa4029" opacity=".85" />
+      <circle className="recap-orb" cx="1130" cy="111" r="43" fill="#aa4029" opacity=".85" />
       <path
         d="M0 104Q188 46 327 66T792 83Q920 84 1053 55T1280 32V0H0Z"
         fill="#d4c7a7"

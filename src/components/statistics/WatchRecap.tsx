@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +24,7 @@ import {
   Frame,
   Pause,
   Play,
+  Shuffle,
   Type,
   X,
 } from "lucide-react";
@@ -27,18 +36,22 @@ import {
   dayLabel,
   editions,
   loadChoice,
+  recapPeriods,
   saveChoice,
   type Axis,
   type Edition,
   type Moment,
+  type RecapPeriod,
 } from "./recap";
 import { Calendar, DayBook } from "./Diary";
 import { MuseumArt } from "./MuseumArt";
 import { Panorama } from "./Panorama";
 import { panorama, sheetSize } from "./composition";
 import { growth, type BoardSize } from "./growth";
+import { motifs } from "./motifs";
 import { RecapArt } from "./RecapArt";
 import { RecapAxis } from "./RecapAxis";
+import { RecapRange } from "./RecapRange";
 import { usePoster } from "./usePoster";
 import { useWallPosters } from "./useWallPosters";
 import "./watch-recap.css";
@@ -93,11 +106,19 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       node.focus({ preventScroll: true });
     }
   }, []);
-  const reel = useMemo(() => arrange(data.scenes), [data.scenes]);
-  const timeline = useMemo(() => panorama(reel.date, data.year), [reel.date, data.year]);
+  const archive = useMemo(() => recapPeriods(data), [data]);
+  const [periodId, setPeriodId] = useState(archive.initial?.id);
+  const requested = periodId ? archive.periods.get(periodId) : undefined;
+  const period = requested ?? archive.all;
+  const [rangeOpen, setRangeOpen] = useState(!requested);
+  const reel = useMemo(() => arrange(archive.dates, period), [archive, period]);
+  const annual = period.month === undefined ? period.year : undefined;
+  const timeline = useMemo(() => panorama(reel.date, annual), [reel.date, annual]);
   const { days, covers: titles, byDate } = timeline;
   const end = days.length;
-  const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [reduced, setReduced] = useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   const [edition, setEdition] = useState<Edition>(() =>
     loadChoice(
       "edition",
@@ -111,7 +132,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     ),
   );
   const format = reel.hasPosters ? preference : "type";
-  const direct = data.daySelected && end === 1;
+  const direct = data.daySelected && !!requested && end === 1;
   const [axis, setAxis] = useState<Axis>(direct ? "day" : "panorama");
   const [speed, setSpeed] = useState(() =>
     loadChoice(
@@ -120,14 +141,21 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     ),
   );
   const pace = speeds.find((s) => s.id === speed)!.ms;
+
   // Keep navigation anchors as dates, not row offsets. A live refresh can insert older days.
-  const [cursor, setCursor] = useState<number | null>(reduced ? null : days[0].first.day);
+  const [cursor, setCursor] = useState<number | null>(
+    reduced || !requested ? null : days[0].first.day,
+  );
   const [gridDate, setGridDate] = useState(timeline.last.day);
   const [sheet, setSheet] = useState(0);
   const [boardSize, setBoardSize] = useState<BoardSize>({ w: 0, h: 0 });
   const [anchor, setAnchor] = useState<number | null>(null);
   const [dialDate, setDialDate] = useState<number | null>(null);
   const [collection, setCollection] = useState(false);
+  const [variation, setVariation] = useState(0);
+  // Fix the hold duration when a page lands. Changing speed applies to the next day.
+  const [pageHold, setPageHold] = useState(0);
+  const resting = pageHold > 0;
   const [filled, setFilled] = useState(false);
   const [instant, setInstant] = useState(false);
   const [viewArt, setViewArt] = useState(false);
@@ -136,11 +164,25 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     mode: "panorama",
     scene: selected,
   });
-  const [playing, setPlaying] = useState(!reduced && !direct);
+  const [playing, setPlaying] = useState(!reduced && !direct && !!requested);
   const [opening, setOpening] = useState(false);
   const pendingOpen = useRef<string | undefined>(undefined);
   const [error, setError] = useState("");
   const [broken, setBroken] = useState("");
+  // A refresh can remove the last start in the selected month. Stop and let
+  // the viewer pick a range before continuing into unrelated dates.
+  if (periodId && !requested) {
+    setPeriodId(undefined);
+    setRangeOpen(true);
+    setPlaying(false);
+    setPageHold(0);
+    setCursor(null);
+    setAnchor(null);
+    setAxis("panorama");
+    setCollection(false);
+    setViewArt(false);
+    setDialDate(null);
+  }
   const mode = axis === "echo" && !reel.echo.length ? "clock" : axis;
   const wide = mode === "panorama";
   const grid = mode === "calendar";
@@ -169,21 +211,19 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       0,
     );
   }, [wide, grid, list, selected]);
-  const plan = useMemo(
+  const compose = useMemo(
     () =>
       wide && !collection && boardSize.w && boardSize.h
-        ? growth(
-            timeline,
-            frame,
-            boardSize,
-            edition,
-            format === "type",
-            dial ? dialDate : anchor,
-            dial,
-          )
+        ? growth(timeline, boardSize, edition, variation, format === "type", dial)
         : null,
-    [wide, collection, timeline, frame, boardSize, edition, format, anchor, dial, dialDate],
+    [wide, collection, timeline, boardSize, edition, variation, format, dial],
   );
+  const plan = useMemo(
+    () => compose?.(frame, dial ? dialDate : anchor, resting) ?? null,
+    [compose, frame, dial, dialDate, anchor, resting],
+  );
+  const pageTurn = frame === plan?.pageEnd && frame + 1 < end;
+  const interval = wide ? pageHold || pace : 4800;
   const current = wide
     ? days[plan?.selected ?? dialIndex ?? Math.min(frame, end - 1)].first
     : grid
@@ -236,13 +276,17 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     modal.focus({ preventScroll: true });
     const pause = () => setPlaying(false);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    motion.addEventListener("change", pause);
+    const updateMotion = () => {
+      pause();
+      setReduced(motion.matches);
+    };
+    motion.addEventListener("change", updateMotion);
     window.addEventListener("blur", pause);
     document.addEventListener("visibilitychange", pause);
     return () => {
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", pause);
-      motion.removeEventListener("change", pause);
+      motion.removeEventListener("change", updateMotion);
       modal.close();
     };
   }, []);
@@ -260,23 +304,45 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
 
   useEffect(() => {
     if (!playing || viewArt || grid) return;
-    const timer = window.setTimeout(
-      () => {
-        if (wide) {
-          setCursor(days[frame + 1]?.first.day ?? null);
-          if (frame + 1 >= end) setPlaying(false);
-        } else if (list[index + 1]) {
-          setSelected(list[index + 1]);
-          if (index + 2 === list.length) setPlaying(false);
-        } else setPlaying(false);
-      },
-      wide ? pace : 4800,
-    );
+    const timer = window.setTimeout(() => {
+      if (wide) {
+        setInstant(false);
+        // Let the last group land and hold the whole picture before turning.
+        if (pageTurn && !resting) {
+          setPageHold(Math.min(1900, interval + 150));
+          return;
+        }
+        setPageHold(0);
+        setCursor(days[frame + 1]?.first.day ?? null);
+        if (frame + 1 >= end) setPlaying(false);
+      } else if (list[index + 1]) {
+        setSelected(list[index + 1]);
+        if (index + 2 === list.length) setPlaying(false);
+      } else setPlaying(false);
+    }, interval);
     return () => window.clearTimeout(timer);
-  }, [playing, viewArt, grid, wide, days, frame, end, pace, list, index]);
+  }, [playing, viewArt, grid, wide, days, frame, end, interval, list, index, pageTurn, resting]);
 
   function pause() {
     setPlaying(false);
+  }
+  function choosePeriod(next: RecapPeriod) {
+    const first = archive.dates[next.first];
+    setRangeOpen(false);
+    returnControl.current = null;
+    if (next === requested) setVariation((v) => 1 - v);
+    setPeriodId(next.id);
+    setPageHold(0);
+    setCursor(reduced ? null : first.day);
+    setGridDate(first.day);
+    setSelected(first);
+    setCollection(false);
+    setSheet(0);
+    setAnchor(null);
+    setDialDate(null);
+    setInstant(false);
+    setError("");
+    setPlaying(!reduced);
   }
   function choose(m: Moment) {
     pause();
@@ -285,6 +351,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   }
   function seek(to: number, immediate = false) {
     pause();
+    setPageHold(0);
     setCollection(false);
     setDialDate(null);
     setInstant(immediate);
@@ -380,6 +447,8 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   }
   function replay(from = 0) {
     returnControl.current = null;
+    if (complete && !from && wide && !dial && !collection) setVariation((v) => 1 - v);
+    setPageHold(0);
     setCollection(false);
     setDialDate(null);
     setAnchor(null);
@@ -398,7 +467,6 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
     }
     if (!wide && !playing && index === list.length - 1) choose(list[0]);
     setError("");
-    setInstant(false);
     setPlaying(!playing);
   }
   function anotherDate(direction: number) {
@@ -469,6 +537,15 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
   const canPlay = !grid && (wide || list.length > 1);
   const label = browsingMonths ? "个有记录的月份" : wide ? "个观影日" : "条记录";
   const previous = modes.find((item) => item.id === origin.mode)!.name;
+  const picking = wide && !viewArt;
+  const summary = [
+    !picking && period.label,
+    data.filter,
+    end + " 天",
+    titles.length + (timeline.hasStandalone ? " 个条目" : " 部"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <dialog
       ref={dialog}
@@ -477,6 +554,7 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       data-axis={mode}
       data-filled={filled}
       data-quick={speed === "quick"}
+      style={{ "--page-hold": pageHold + "ms" } as CSSProperties}
       data-growth={wide && !collection && !viewArt}
       aria-label="观影回顾"
       onCancel={(e) => {
@@ -529,11 +607,26 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
               返回{previous}
             </button>
           ) : (
-            <strong>{viewArt ? "赏画" : "观影回顾"}</strong>
+            <div className="recap-heading">
+              <strong>{viewArt ? "赏画" : "观影回顾"}</strong>
+              {picking && (
+                <RecapRange
+                  archive={archive}
+                  current={period}
+                  activeYear={current.year}
+                  open={rangeOpen}
+                  onOpenChange={(open) => {
+                    if (open) pause();
+                    else if (!requested) setPeriodId(archive.all.id);
+                    setRangeOpen(open);
+                  }}
+                  select={choosePeriod}
+                  empty={!requested}
+                />
+              )}
+            </div>
           )}
-          <span title={data.period}>
-            {data.period}　{end} 天 · {titles.length} {timeline.hasStandalone ? "个条目" : "部"}
-          </span>
+          <span title={summary}>{summary}</span>
         </div>
         {!viewArt &&
           (inDay ? (
@@ -830,6 +923,22 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
           <Frame size={16} />
           {viewArt ? "回顾" : "赏画"}
         </button>
+
+        {picking && !collection && (
+          <button
+            className="recap-motif"
+            aria-label={"换构图，当前为" + motifs[edition][variation].name}
+            title={"换构图 · " + motifs[edition][1 - variation].name}
+            onClick={() => {
+              setPageHold(0);
+              setVariation(1 - variation);
+            }}
+          >
+            <Shuffle size={15} />
+            <span>换构图</span>
+            {motifs[edition][variation].name}
+          </button>
+        )}
 
         {!viewArt &&
           (grid ? (

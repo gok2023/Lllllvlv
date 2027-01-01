@@ -56,6 +56,46 @@
     0 0 0 2px var(--stock),
     0 0 0 3px var(--accent-ink);
 }
+/* Keep the same time scale and peak heights. Only the moving pointer and
+   the treatment of its ink belong to the edition. */
+[data-edition="night"] .day-needle::after {
+  box-shadow:
+    0 0 0 2px var(--stock),
+    0 0 0 3px var(--accent-ink),
+    0 -2px 10px var(--accent-ink);
+}
+[data-edition="scroll"] .day-needle::after {
+  border-radius: 1px;
+  transform: translate(-50%, 50%) rotate(-4deg);
+}
+[data-edition="premiere"] .day-needle::after {
+  border-radius: 0;
+  width: 10px;
+  transform: translate(-50%, 50%) skew(-19deg);
+  box-shadow:
+    -3px 2px #d9381e,
+    0 0 0 1px var(--stock);
+}
+[data-edition="bloom"] .day-needle::after {
+  border-radius: 80% 0;
+  height: 10px;
+  box-shadow:
+    0 0 0 1px var(--stock),
+    -4px -2px #67816c;
+}
+[data-edition="court"] .day-needle::after {
+  border-radius: 0;
+  transform: translate(-50%, 50%) rotate(45deg);
+}
+[data-edition="paper"] .day-needle {
+  width: 1px;
+}
+[data-edition="paper"] .day-needle::after {
+  height: 2px;
+  width: 10px;
+  border-radius: 0;
+  box-shadow: none;
+}
 .day-peek-mark {
   top: -4px;
   bottom: 6px;

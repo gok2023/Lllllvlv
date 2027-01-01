@@ -85,7 +85,9 @@ export function Panorama({
   const index = plan?.selected ?? Math.min(frame, days.length - 1);
   const pages = collection
     ? Math.ceil(timeline.covers.length / sheetSize)
-    : (plan?.pages.length ?? 1);
+    : complete
+      ? (plan?.pages.length ?? 1)
+      : 1;
   const number = collection ? page : (plan?.page ?? 0);
   function changePage(i: number) {
     if (collection) turnPage(i);
@@ -123,6 +125,8 @@ export function Panorama({
       className="recap-panorama"
       data-complete={collection || complete}
       data-instant={instant && !collection}
+      data-overview={plan?.overview}
+      data-turning={playing && !complete && plan?.overview}
       aria-label="按天回顾"
     >
       <div className="wall-board" ref={board}>
@@ -359,6 +363,7 @@ export function Panorama({
             !collection && (
               <button
                 className="wall-finish"
+                title={complete ? "换一幅构图，从头回顾" : "直接看完成的构图"}
                 onClick={() => (complete ? replay() : seek(days.length))}
               >
                 {complete ? <RotateCcw size={15} /> : <Route size={16} />}

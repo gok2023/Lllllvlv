@@ -321,16 +321,18 @@
   let mediaMapCache = new Map();
   let linkedItems = new Set();
   let recapOpen = false;
-  function selectedRecords() {
+  function recordBounds() {
     const [lo, hi] = bounds();
-    const focusDay = state.focus?.type === "day" ? new Date(state.focus.value + "T00:00:00") : null;
-    const focusEnd = focusDay
-      ? new Date(focusDay.getFullYear(), focusDay.getMonth(), focusDay.getDate() + 1)
-      : null;
-    return rawRecords()
+    if (state.focus?.type !== "day") return [lo, hi];
+    const day = new Date(state.focus.value + "T00:00:00");
+    const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+    return [lo && lo > day ? lo : day, hi < next ? hi : next];
+  }
+  function selectedRecords([lo, hi] = recordBounds(), source = rawRecords()) {
+    return source
       .map((r) => {
-        const start = Math.max(+r.start, lo ? +lo : -Infinity, focusDay ? +focusDay : -Infinity),
-          end = Math.min(+r.start + r.seconds * 1000, +hi, focusEnd ? +focusEnd : Infinity);
+        const start = Math.max(+r.start, lo ? +lo : -Infinity),
+          end = Math.min(+r.start + r.seconds * 1000, +hi);
         return end > start
           ? {
               ...r,
@@ -1884,19 +1886,13 @@
   }
   $("librarySave").onclick = () => void submitLibrary($("librarySelect").value);
   $("libraryReset").onclick = () => void submitLibrary(null);
-  // The activity list has already applied date, focus, short-play and session rules.
-  // Never turn a clipped midnight boundary or an estimated duration into a start time.
-  function prepareRecap(activities) {
+  // Project real starts only. A clipped midnight boundary is never a new viewing.
+  function recapScenes(activities) {
     const scenes = [];
     const episodes = new Map();
     const occurrences = new Map();
     for (let i = activities.length - 1; i >= 0; i--) {
       for (const record of activities[i].records) {
-        if (
-          +record.start !== +record.clippedStart ||
-          !["Movie", "Episode", "Series"].includes(record.type)
-        )
-          continue;
         const work = String(record.seriesId || record.itemId);
         const stamp = `${+record.start}@${work}`;
         const occurrence = occurrences.get(stamp) ?? 0;
@@ -1921,18 +1917,42 @@
         });
       }
     }
-    const period = [$("rangeHint").textContent.replace(/^统计时间：/, ""), state.focus?.label]
-      .filter(Boolean)
-      .join(" · ");
+    return scenes;
+  }
+  function prepareRecap(source, [lo, hi]) {
     const daySelected = state.focus?.type === "day";
-    const year = state.period === "year" && !daySelected ? now().getFullYear() : undefined;
-    const data = { scope: state.snapshot.itemLinks?.scope, period, year, daySelected, scenes };
+    const end = daySelected ? now() : hi;
+    const eligible = (r) =>
+      r.start < end &&
+      ["Movie", "Episode", "Series"].includes(r.type) &&
+      (daySelected || fitsFocus(r));
+    const inRange = source.some((r) => (!lo || r.start >= lo) && r.start < hi && eligible(r));
     const button = $("recapBtn");
-    button.disabled = !scenes.length;
-    button.title = scenes.length
+    button.disabled = !inRange && !source.some(eligible);
+    button.title = inRange
       ? "回顾当前筛选内的真实开播记录"
-      : "当前筛选内没有开播记录，估算时长不参与回顾";
-    const show = (opening) => {
+      : button.disabled
+        ? "没有开播记录，估算时长不参与回顾"
+        : "当前时段没有开播记录，可选择其他年份或月份";
+    const show = (opening, records) => {
+      // Build the archive only for an open dialog. Selecting dates never mutates
+      // the page's range, its focus, or the snapshot.
+      const starts = records.filter(eligible).map((r) => ({
+        ...r,
+        clippedSeconds: Math.min(r.seconds, (end - r.start) / 1000),
+      }));
+      const data = {
+        scope: state.snapshot.itemLinks?.scope,
+        period: daySelected
+          ? state.focus.label
+          : $("rangeHint").textContent.replace(/^统计时间：/, ""),
+        filter: daySelected ? undefined : state.focus?.label,
+        from: lo ? +lo : undefined,
+        until: +hi,
+        year: state.period === "year" && !daySelected ? hi.getFullYear() : undefined,
+        daySelected,
+        scenes: recapScenes(groups(starts)),
+      };
       void api.showWatchRecap(data, opening).catch(() => {
         recapOpen = false;
         $("refreshStatus").textContent = "暂时无法打开观影回顾，请稍后重试。";
@@ -1940,9 +1960,9 @@
     };
     button.onclick = () => {
       recapOpen = true;
-      show(true);
+      show(true, rawRecords());
     };
-    if (recapOpen) show(false);
+    if (recapOpen) show(false, source);
   }
   function render() {
     if (!state.snapshot) return;
@@ -1976,7 +1996,9 @@
         group.push(entry);
         backfillByItem.set(key, group);
       }
-    const records = selectedRecords(),
+    const source = rawRecords(),
+      range = recordBounds(),
+      records = selectedRecords(range, source),
       effectiveRecords =
         state.period === "all"
           ? records.filter(
@@ -2006,7 +2028,7 @@
           ? "暂无可用历史补录。"
           : "";
     renderOverview(records, combined, parts, activities);
-    prepareRecap(activities);
+    prepareRecap(source, range);
     renderReview();
     renderCalendar(parts);
     renderHabits(parts);
