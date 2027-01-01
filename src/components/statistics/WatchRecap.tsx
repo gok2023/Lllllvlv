@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -270,10 +271,15 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       void watchItem({ action: "cancel", scope, itemId, requestId }).catch(() => {});
     };
   }, [current.work, data.scope, watchItem, viewArt, mode]);
-  useEffect(() => {
+  // Establish native dialog focus before the empty-period picker installs
+  // its outside-focus listener. Otherwise showModal can dismiss it on open.
+  useLayoutEffect(() => {
     const modal = dialog.current!;
     modal.showModal();
     modal.focus({ preventScroll: true });
+    return () => modal.close();
+  }, []);
+  useEffect(() => {
     const pause = () => setPlaying(false);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const updateMotion = () => {
@@ -287,15 +293,16 @@ export default function WatchRecap({ data, watchItem, onClose }: Props) {
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", pause);
       motion.removeEventListener("change", updateMotion);
-      modal.close();
     };
   }, []);
 
   useEffect(() => {
-    // The button opening a day is removed with its view. Keep arrow keys in the dialog.
+    // A view change can remove its trigger. At the first/last month Chromium
+    // can also keep focus on a newly disabled arrow until after this effect.
     const modal = dialog.current;
-    if (playing || !document.hasFocus() || !modal?.open || modal.contains(document.activeElement))
-      return;
+    if (playing || !document.hasFocus() || !modal?.open) return;
+    const target = document.activeElement;
+    if (target && modal.contains(target) && !target.matches(":disabled")) return;
     const active = modal.querySelector<HTMLElement>(
       ".book-entry[aria-current], .calendar-grid [aria-current], .recap-axis",
     );

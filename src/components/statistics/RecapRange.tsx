@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CalendarRange, Check, ChevronDown, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { Popover } from "radix-ui";
 import type { RecapPeriod, RecapPeriods } from "./recap";
@@ -29,6 +29,13 @@ export function RecapRange({
   const index = years.indexOf(year);
   const annual = periods.get(String(year))!;
   const page = periods.get("page");
+  const selectYear = useRef<HTMLSelectElement>(null);
+
+  function browse(next: number) {
+    // Keep focus in the picker when the arrow we just used becomes disabled.
+    if (next === 0 || next === years.length - 1) selectYear.current?.focus({ preventScroll: true });
+    setBrowsing(years[next]);
+  }
 
   return (
     <Popover.Root
@@ -61,13 +68,14 @@ export function RecapRange({
           <button
             aria-label="上一个有记录的年份"
             disabled={!index}
-            onClick={() => setBrowsing(years[index - 1])}
+            onClick={() => browse(index - 1)}
           >
             <ChevronLeft size={17} />
           </button>
           <label>
             {year} 年 <ChevronDown size={15} />
             <select
+              ref={selectYear}
               aria-label="选择年份"
               value={year}
               onChange={(e) => setBrowsing(Number(e.currentTarget.value))}
@@ -82,7 +90,7 @@ export function RecapRange({
           <button
             aria-label="下一个有记录的年份"
             disabled={index === years.length - 1}
-            onClick={() => setBrowsing(years[index + 1])}
+            onClick={() => browse(index + 1)}
           >
             <ChevronRight size={17} />
           </button>
