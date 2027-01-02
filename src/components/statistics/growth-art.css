@@ -110,9 +110,6 @@
   transform-box: view-box;
   transform-origin: 500px 306px;
 }
-.growth-art[data-edition="bloom"][data-overview="true"] .motif-stroke {
-  opacity: 0.38;
-}
 .growth-art[data-edition="court"] .motif-detail {
   scale: calc(0.72 + var(--step) * 0.28);
   rotate: calc(30deg * (var(--step) - 1));
@@ -120,6 +117,20 @@
 .growth-art:is([data-edition="premiere"], [data-edition="bloom"], [data-edition="court"])
   .motif-drawing {
   opacity: calc(0.22 + var(--wash-in) * 0.39);
+}
+.motif-days {
+  stroke: var(--rim);
+  stroke-width: 1.1px;
+  stroke-linecap: butt;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.74;
+}
+.motif-direction {
+  fill: var(--spot);
+  stroke: var(--stock);
+  paint-order: stroke fill;
+  stroke-width: 2px;
+  stroke-linecap: round;
 }
 .motif-guide,
 .motif-stroke {
@@ -131,14 +142,20 @@
   opacity: 0.31;
 }
 .motif-stroke {
-  stroke-width: var(--brush);
+  vector-effect: none;
+  stroke-width: calc(var(--brush)*var(--unit));
   opacity: 0.89;
 }
-.growth-art[data-edition="paper"] .motif-guide {
-  stroke: none;
+.motif-stroke.motif-underlay {
+  stroke: var(--stock);
+  stroke-width: calc((var(--brush) + 3px)*var(--unit));
+  opacity: 0.55;
 }
-.growth-art[data-edition="paper"] .motif-stroke {
-  opacity: 0.44;
+.growth-art[data-edition="paper"] .motif-guide {
+  opacity: 0.19;
+}
+.growth-art[data-edition="paper"] .motif-stroke:not(.motif-underlay) {
+  opacity: 0.8;
 }
 .growth-art[data-edition="scroll"] .motif-guide {
   stroke-width: 7px;
@@ -203,11 +220,15 @@
     animation-duration: 0s;
   }
   .growth-art[data-instant="false"] .motif-stroke {
-    transition: stroke-dashoffset var(--move);
+    transition: stroke-dasharray var(--move);
   }
   .growth-art[data-transfer="true"] .growth-target {
     --wait: calc(var(--land) * 0.32);
     animation: wr-fade 160ms ease-out var(--wait) backwards;
+  }
+  .growth-art[data-transfer="true"] .growth-target[data-near="true"] {
+    --wait: calc(var(--land) * 0.76);
+    animation-duration: calc(var(--land) * 0.24);
   }
   .growth-arrival {
     animation: receive-cover var(--land) ease-in both;
@@ -236,10 +257,10 @@
 }
 @keyframes receive-cover {
   0%,
-  55% {
+  67% {
     opacity: 1;
   }
-  80%,
+  93%,
   100% {
     opacity: 0;
   }

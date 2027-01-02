@@ -74,12 +74,19 @@ function Moonlight({ motif, alternate }: Illustration) {
         </>
       ) : (
         <>
-          <path d={motif.paths[0].d} fill="#133b40" stroke="#9bbbae" strokeWidth="2" />
+          <path
+            d={motif.paths[0].d}
+            fill="#133b40"
+            stroke="#9bbbae"
+            strokeOpacity=".52"
+            strokeWidth="1.6"
+          />
           <path d={motif.paths[1].d + "Z" + motif.paths[2].d} fill="url(#sail-light)" />
           <path
             d="M492 9V493M479 19L67 430M506 58L937 412M88 421Q311 389 450 453M526 436Q730 365 918 393M123 491Q580 564 920 451"
             stroke="#f2d196"
-            strokeWidth="3"
+            strokeOpacity=".59"
+            strokeWidth="2"
           />
           <path
             className="motif-flag"
@@ -93,7 +100,7 @@ function Moonlight({ motif, alternate }: Illustration) {
           />
         </>
       )}
-      <g className="motif-reflection" stroke="#9ad6ce" strokeLinecap="round" opacity=".69">
+      <g className="motif-reflection" stroke="#9ad6ce" strokeLinecap="round" opacity=".46">
         {Array.from({ length: 25 }, (_, i) => (
           <path
             key={i}
@@ -319,7 +326,7 @@ function Iris({ motif, alternate }: Illustration) {
           <path d={motif.paths[5].d} stroke="#588360" strokeWidth="15" />
           <g className="iris-petals">
             {motif.paths.slice(0, 5).map((p, i) => (
-              <Detail key={i} start={i * 0.17}>
+              <Detail key={i} start={[0.35, 0.13, 0.52, 0, 0.72][i]}>
                 <path d={p.d} fill="url(#iris-violet)" stroke="#4d5a83" strokeWidth="5" />
                 <path d={irisVeins[i]} stroke="#f3e9d1" strokeWidth="4" />
                 {i >= 3 && (
@@ -358,7 +365,7 @@ function Iris({ motif, alternate }: Illustration) {
             <use href="#painted-iris" transform="translate(196 208) rotate(-19)" />
           </Detail>
           <Detail start={0.31}>
-            <use href="#painted-iris" transform="translate(490 142) rotate(8) scale(1.22)" />
+            <use href="#painted-iris" transform="translate(490 165) rotate(8) scale(1.22)" />
           </Detail>
           <Detail start={0.47}>
             <use href="#painted-iris" transform="translate(810 224) rotate(22) scale(1.1)" />
@@ -414,7 +421,13 @@ function Mosaic({ alternate }: Illustration) {
           <path d="M-152.4 0L-76.2 -132H76.2L152.4 0L76.2 132H-76.2Z" fill="#143665" />
           {Array.from({ length: 6 }, (_, i) => (
             <g key={i} transform={`rotate(${i * 60})`}>
-              <path d="M0 -264L76 -132H-76Z" fill="#214881" stroke="#d6bf86" strokeWidth="4" />
+              <path
+                d="M0 -264L76 -132H-76Z"
+                fill="#214881"
+                stroke="#d6bf86"
+                strokeOpacity=".52"
+                strokeWidth="2.5"
+              />
               <path d="M0 -250L64 -141H-64Z" stroke="#5bc1b0" strokeWidth="3" />
               <path
                 d="M0 -4Q-73 -55 0 -116Q73 -55 0 -4ZM0 -146Q-34 -164 0 -213Q34 -164 0 -146Z"
@@ -486,7 +499,8 @@ function Heron({ alternate }: Illustration) {
           <path
             d="M121 536Q387 491 800 535M286 552Q625 533 908 553M55 515H264M696 489H905"
             stroke="#545e59"
-            strokeWidth="2"
+            strokeOpacity=".46"
+            strokeWidth="1.5"
           />
         </>
       ) : (

@@ -106,7 +106,7 @@
   stroke-width: 3;
   stroke-linecap: round;
 }
-.day-profile:has(.day-hits) :is(.day-progress, .day-needle) {
+.day-profile:has(.day-hits) :is(.day-progress, .day-needle:not(.day-traced)) {
   opacity: 0.32;
 }
 .day-trace {

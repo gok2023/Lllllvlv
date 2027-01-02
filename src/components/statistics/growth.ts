@@ -1,4 +1,5 @@
 import type { Cover, DiaryMonth, Panorama } from "./composition";
+import { pilesAt, type DayPile } from "./dayPiles";
 import { motifs, type Point } from "./motifs";
 import { foregroundLimit, placement } from "./placement";
 import type { Edition, Moment } from "./recap";
@@ -15,6 +16,8 @@ export type GrowthNode = Point & {
   id: number;
   index: number;
   active: boolean;
+  compact: boolean;
+  pile?: DayPile;
   power: number;
   cards: GrowthCard[];
 };
@@ -138,48 +141,57 @@ export function growth(
   const header = month ? clamp(board.h * 0.11, 48, 77) : 0;
   const field = { w: board.w - dialWidth, h: board.h - header };
   const mirror = edition === "scroll";
-  const from = month?.days[0] ?? 0;
+  const start = month?.days[0] ?? 0;
   const span = month?.days.length ?? days.length;
-  const until = from + span;
+  const end = start + span;
   const multiYear = timeline.first.year !== timeline.last.year;
-  const { pageCount, perDay, liveWidth, sheet } = placement(
+  const {
+    live,
+    overview: whole,
+    liveWidth,
+    perDay,
+    batches,
+  } = placement(
     motif,
     field,
     mirror,
     type,
     multiYear,
     !!month,
-    span,
-  );
-  // A long history should not end with a nearly empty page. Round each
-  // boundary separately so all page lengths differ by at most one day.
-  const pages = Array.from(
-    { length: pageCount },
-    (_, i) => from + Math.ceil((i * span) / pageCount),
+    days.slice(start, end).map((d) => d.first),
   );
 
-  // Both playback and the finished picture traverse the very same points.
-  // Decide the complete page before the first day lands.
-  return (frame: number, anchor: number | null, resting: boolean) => {
-    const complete = frame === days.length || !!month;
-    const target = !complete ? frame : anchor === null ? until - 1 : timeline.closestDay(anchor);
-    const selected = clamp(target, from, until - 1);
-    const page = Math.floor(((selected - from) * pageCount) / span);
-    const start = pages[page];
-    const end = pages[page + 1] ?? until;
-    const overview = complete || (resting && selected === end - 1);
+  // Date positions belong to the entire period. Older thumbnails can
+  // fold into their caption, but their marks remain at the original dates.
+  return (frame: number, anchor: number | null) => {
+    const overview = frame === days.length || !!month;
+    const selected =
+      month && anchor !== null
+        ? clamp(timeline.closestDay(anchor), start, end - 1)
+        : Math.min(frame, end - 1);
     const last = overview ? end - 1 : selected;
-    const { positions, frame: canvas, limit } = sheet(end - start, overview);
+    const { positions, arrows, frame: canvas, limit } = overview ? whole : live;
+    const { piles, closing } = pilesAt(days, start, last, batches);
     const nodes: GrowthNode[] = [];
     const visible = new Map<string, Cover>();
+    let bundledThrough = -1;
+    let strokes = "";
     for (let index = start; index <= last; index++) {
       const day = days[index];
       const active = !overview && index === selected;
       const slot = positions[index - start];
+      const pile = piles.get(index);
+      if (index <= bundledThrough || (!active && slot.kind === "stroke" && !slot.lift)) {
+        strokes += slot.mark;
+        continue;
+      }
+      if (pile) bundledThrough = pile.last;
       const node: GrowthNode = {
         id: day.first.day,
         index,
         active,
+        compact: !active && slot.kind !== "caption",
+        pile,
         power: Math.sqrt(day.seconds / timeline.peak),
         cards: [],
         x: slot.x,
@@ -191,12 +203,17 @@ export function growth(
         node.x = mirror ? space / 2 : field.w - space / 2;
         node.y = field.h - clamp(field.h * 0.22, 94, 160) - 8;
         foreground(node, works.slice(0, foregroundLimit), space * 0.94, edition);
+      } else if (node.compact && slot.lift) {
+        const { x, y } = slot.lift;
+        node.cards = [card(works[0], x, y, 13)];
+      } else if (node.compact) {
+        node.cards = [card(works[0], slot.x, slot.y, slot.w)];
       } else {
-        // Keep the illustrated title cover when it is the only work on the page.
-        const solo = end - start === 1 && works.length === 1;
+        const solo = span === 1 && works.length === 1;
         group(node, works.slice(0, perDay), slot.w, slot.h, edition, type && !solo, limit);
       }
       nodes.push(node);
+      for (const m of pile?.backs ?? []) visible.set(m.work, titles.get(m.work)!);
       for (const { entry } of node.cards) {
         visible.delete(entry.work);
         visible.set(entry.work, titles.get(entry.work)!);
@@ -204,10 +221,10 @@ export function growth(
     }
     return {
       nodes,
+      strokes,
+      closing,
       covers: [...visible.values()],
       overview,
-      pages,
-      page,
       start,
       month,
       selected,
@@ -218,7 +235,7 @@ export function growth(
       motif,
       canvas,
       positions,
-      pageEnd: end - 1,
+      arrows,
     };
   };
 }

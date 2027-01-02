@@ -22,7 +22,6 @@ interface Props {
   toggleCollection: () => void;
   toggleDial: () => void;
   selectMonth: (month: number) => void;
-  turnTo: (anchor: number) => void;
   size: BoardSize;
   resize: (size: BoardSize) => void;
   instant: boolean;
@@ -49,7 +48,6 @@ export function Panorama({
   toggleCollection,
   toggleDial,
   selectMonth,
-  turnTo,
   size,
   resize,
   instant,
@@ -72,6 +70,7 @@ export function Panorama({
   const board = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState<string>();
   const [previewDay, setPreviewDay] = useState<number | null>(null);
+  const [hoverDay, setHoverDay] = useState<number>();
   const [focused, setFocused] = useState<string>();
   const [month, setMonth] = useState<number>();
   const [tabStop, setTabStop] = useState<string>();
@@ -80,19 +79,16 @@ export function Panorama({
     focus && !playing
       ? plan?.nodes.flatMap((n) => n.cards).find((c) => c.key === focus)
       : undefined;
+  const linked =
+    !playing && plan && hoverDay !== undefined ? timeline.byDate.get(hoverDay) : undefined;
   const dial = plan?.month;
+  const pile =
+    linked === undefined
+      ? undefined
+      : plan?.nodes.find((n) => n.pile && linked >= n.index && linked <= n.pile.last)?.pile;
   const complete = frame === days.length || !!dial;
   const index = plan?.selected ?? Math.min(frame, days.length - 1);
-  const pages = collection
-    ? Math.ceil(timeline.covers.length / sheetSize)
-    : complete
-      ? (plan?.pages.length ?? 1)
-      : 1;
-  const number = collection ? page : (plan?.page ?? 0);
-  function changePage(i: number) {
-    if (collection) turnPage(i);
-    else if (plan && plan.pages[i] !== undefined) turnTo(days[plan.pages[i]].first.day);
-  }
+  const pages = collection ? Math.ceil(timeline.covers.length / sheetSize) : 1;
   const preview = collection && covers.find((c) => c.first.work === focused);
   const highlighted = collection && month !== undefined ? calendar?.[month] : undefined;
   const sameYear = first.year === last.year;
@@ -126,7 +122,6 @@ export function Panorama({
       data-complete={collection || complete}
       data-instant={instant && !collection}
       data-overview={plan?.overview}
-      data-turning={playing && !complete && plan?.overview}
       aria-label="按天回顾"
     >
       <div className="wall-board" ref={board}>
@@ -141,6 +136,8 @@ export function Panorama({
             posters={posters}
             showPosters={showPosters}
             previewDay={previewDay}
+            hoverDay={hoverDay}
+            setHoverDay={setHoverDay}
             hot={hot}
             setFocus={setFocus}
             pause={pause}
@@ -255,19 +252,19 @@ export function Panorama({
         {pages > 1 ? (
           <div className="wall-pages">
             <button
-              aria-label={"上一页" + (collection ? format : "观影日")}
-              disabled={!number}
-              onClick={() => changePage(number - 1)}
+              aria-label={"上一页" + format}
+              disabled={!page}
+              onClick={() => turnPage(page - 1)}
             >
               <ChevronLeft size={17} />
             </button>
             <span>
-              {number + 1} / {pages}
+              {page + 1} / {pages}
             </span>
             <button
-              aria-label={"下一页" + (collection ? format : "观影日")}
-              disabled={number === pages - 1}
-              onClick={() => changePage(number + 1)}
+              aria-label={"下一页" + format}
+              disabled={page === pages - 1}
+              onClick={() => turnPage(page + 1)}
             >
               <ChevronRight size={17} />
             </button>
@@ -346,9 +343,12 @@ export function Panorama({
             index={index}
             seek={(i) => seek(i, true)}
             overview={complete || collection}
-            range={plan?.overview ? [plan.start, plan.last] : undefined}
+            range={
+              pile ? [pile.first, pile.last] : dial ? [dial.days[0], dial.days.at(-1)!] : undefined
+            }
             onPreview={setPreviewDay}
             trace={hot?.entry}
+            linked={linked}
             inspect={inspect}
             pause={pause}
             refocus={refocus}

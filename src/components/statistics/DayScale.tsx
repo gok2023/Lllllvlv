@@ -12,7 +12,8 @@ interface Props {
   refocus: (node: HTMLElement | null) => void;
   overview?: boolean;
   trace?: Moment;
-  /** Inclusive indices of the days shown on the current overview page. */
+  linked?: number;
+  /** Inclusive indices of the hovered pile or the month on the year dial. */
   range?: readonly [number, number];
   onPreview?: (day: number | null) => void;
 }
@@ -60,6 +61,7 @@ export function DayScale({
   range,
   onPreview,
   trace,
+  linked,
 }: Props) {
   const { days, position } = timeline;
   const day = days[index];
@@ -76,8 +78,9 @@ export function DayScale({
   const peek = target === undefined ? null : days[target];
   const previewDay = peek?.first.day ?? null;
   const pct = position(target ?? index) * 100 + "%";
+  const traced = trace ? timeline.byDate.get(trace.day) : linked;
   const progress = overview || days.length === 1 ? 1 : position(index);
-  const page = overview && range && (range[0] > 0 || range[1] < days.length - 1) ? range : null;
+  const windowRange = range && (range[0] > 0 || range[1] < days.length - 1) ? range : null;
 
   // A preview supplies only the civil date. It never selects an item or requests an image.
   const report = useEffectEvent((date: number | null) => onPreview?.(date));
@@ -112,12 +115,12 @@ export function DayScale({
   return (
     <div className="wall-scale">
       <div className="day-profile" aria-hidden="true">
-        {page && (
+        {windowRange && (
           <span
             className="day-window"
             style={{
-              left: Math.max(0, position(page[0] - 0.5)) * 100 + "%",
-              right: Math.max(0, 1 - position(page[1] + 0.5)) * 100 + "%",
+              left: Math.max(0, position(windowRange[0] - 0.5)) * 100 + "%",
+              right: Math.max(0, 1 - position(windowRange[1] + 0.5)) * 100 + "%",
             }}
           />
         )}
@@ -133,6 +136,9 @@ export function DayScale({
         </svg>
         {!overview && <span className="day-needle" style={{ left: position(index) * 100 + "%" }} />}
         {peek && <span className="day-peek-mark" style={{ left: pct }} />}
+        {traced !== undefined && (
+          <span className="day-needle day-traced" style={{ left: position(traced) * 100 + "%" }} />
+        )}
         {trace && visits ? (
           <div className="day-trace">
             <bdi dir="auto">{trace.title}</bdi>
@@ -162,7 +168,7 @@ export function DayScale({
           style={{ left: pct, transform: `translateX(-${pct})` }}
         >
           <div>
-            <strong>{peek.first.date}</strong> {peek.first.weekday}
+            <strong>{peek.first.date}</strong> {peek.first.weekday} · 第 {target! + 1} 个观影日
           </div>
           <div className="peek-titles" dir="auto">
             {[...peek.works.values()].slice(0, 2).map((m) => (

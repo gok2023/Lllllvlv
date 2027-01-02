@@ -110,10 +110,17 @@ function Foreground({
 export function GrowthArt({ plan, edition, instant, arriving }: Props) {
   const { field, motif, nodes, positions, canvas, overview } = plan;
   const active = nodes.at(-1)!;
-  const target = positions[nodes.length - 1];
-  const landing =
-    arriving &&
-    (positions.length === 1 ? motif.focus : positions[arriving.index - plan.start].sample);
+  const index = plan.last - plan.start;
+  const target = positions[index];
+  const previous = arriving && positions[arriving.index - plan.start];
+  const landing = previous?.sample;
+  const near = previous && Math.hypot(previous.x - target.x, previous.y - target.y) < 29;
+  const trail = {
+    d: motif.route.d,
+    pathLength: 1,
+    strokeDasharray: target.sample.t - positions[0].sample.t + " 1",
+    strokeDashoffset: -positions[0].sample.t,
+  };
   const transform = `translate(${canvas.x}px, ${canvas.y}px) scale(${canvas.w / 1000}, ${canvas.h / 600})`;
   return (
     <svg
@@ -131,28 +138,32 @@ export function GrowthArt({ plan, edition, instant, arriving }: Props) {
         style={
           {
             transform,
+            "--unit": Math.sqrt(600000 / (canvas.w * canvas.h)),
             "--round": (canvas.h * 1000) / (canvas.w * 600),
-            "--wash-in": overview ? 1 : (nodes.length - 0.6) / positions.length,
+            "--wash-in": overview ? 1 : (index + 0.4) / positions.length,
           } as CSSProperties
         }
       >
         <MotifArt motif={motif} edition={edition} />
-        {motif.paths.map(({ d }, i) => {
-          const progress =
-            overview || i < target.sample.part ? 1 : i > target.sample.part ? 0 : target.sample.t;
-          return (
-            <g key={i}>
-              <path className="motif-guide" d={d} />
-              <path
-                className="motif-stroke"
-                d={d}
-                pathLength="1"
-                strokeDasharray="1"
-                strokeDashoffset={1 - progress}
-              />
-            </g>
-          );
-        })}
+        {positions.length > 1 && (
+          <>
+            <path className="motif-guide" d={motif.route.d} />
+            <path className="motif-stroke motif-underlay" {...trail} />
+            <path className="motif-stroke" {...trail} />
+            {plan.strokes && <path className="motif-days" d={plan.strokes} />}
+            {plan.arrows.map(
+              ({ x, y, t, degrees }, i) =>
+                t <= target.sample.t && (
+                  <path
+                    key={i}
+                    className="motif-direction"
+                    d="M-5 -5.5L5.5 0L-5 5.5L-2 0Z"
+                    transform={`translate(${x} ${y}) scale(${1000 / canvas.w} ${600 / canvas.h}) rotate(${degrees})`}
+                  />
+                ),
+            )}
+          </>
+        )}
         {landing && arriving && (
           <g
             key={arriving.id}
@@ -171,6 +182,7 @@ export function GrowthArt({ plan, edition, instant, arriving }: Props) {
         <>
           <g
             className="growth-target"
+            data-near={near}
             transform={`translate(${target.x} ${target.y})`}
             key={active.id}
           >
@@ -180,7 +192,7 @@ export function GrowthArt({ plan, edition, instant, arriving }: Props) {
               fillRule="evenodd"
               transform={`scale(${1.65 + active.power})`}
             />
-            <g transform={`scale(${Math.min(1.3, target.w / 72, target.h / 72)})`}>
+            <g transform={`scale(${Math.max(0.51, Math.min(1.3, target.w / 72, target.h / 72))})`}>
               <path className="growth-signal" d={signals[edition]} pathLength="1" />
             </g>
           </g>
